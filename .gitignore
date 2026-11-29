@@ -17,3 +17,4 @@ pemtree.sql
 # Antigravity agent configs with secrets
 .agents/
 
+audit/
