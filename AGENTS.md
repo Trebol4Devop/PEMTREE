@@ -1,5 +1,5 @@
 # AGENTS.md — PEMTREE2
-
+hola
 ## Quick facts
 - **React + Vite + Tailwind** app in `pemtree-react/`. No longer vanilla JS.
 - **Package manager: pnpm** (required — netlify.toml uses `pnpm run build`).
