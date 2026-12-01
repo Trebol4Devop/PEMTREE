@@ -511,7 +511,7 @@ export default function OptimalScheduleModal({
 
                             <Select
                                 borderless
-                                label="Alternativas a mostrar (Top-K)"
+                                label="Alternativas a mostrar"
                                 value={String(topK)}
                                 onChange={e => setTopK(Number(e.target.value))}
                                 options={[
