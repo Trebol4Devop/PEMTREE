@@ -145,10 +145,10 @@ export const SCREENS = {
       },
       {
         icon: ThumbsUp,
-        titulo: 'Priorización por votación y Top-K',
+        titulo: 'Priorización por votación',
         descripcion:
           'Las combinaciones se ordenan priorizando secciones mejor valoradas (de forma independiente entre magistral, ' +
-          'laboratorio y práctica), menos huecos y menos días activos. Explora las alternativas Top-K sin modificar tu horario guardado.',
+          'laboratorio y práctica), menos huecos y menos días activos.',
       },
       {
         icon: Clock,
