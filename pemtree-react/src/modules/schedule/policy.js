@@ -131,6 +131,16 @@ function traslapeMinEntreBloques(b1, b2) {
     return Math.min(b1.finalMin, b2.finalMin) - Math.max(b1.inicioMin, b2.inicioMin);
 }
 
+function contarDiasComunes(b1, b2) {
+    let m = b1.diaMask & b2.diaMask;
+    let c = 0;
+    while (m) {
+        m &= m - 1;
+        c++;
+    }
+    return c;
+}
+
 function diasComunes(b1, b2) {
     const commonMask = b1.diaMask & b2.diaMask;
     const res = [];
@@ -245,10 +255,9 @@ function createPairwiseOverlapRule(config, esVacaciones, admitirTraslapesPermiti
                         if (!ev.ok) return { ok: false, code: 'TRASLAPE_EXCEDIDO' };
                         if (ev.tipo === 'menor_no_lab') {
                             // Contar por cada día compartido, igual que detectarConflictosSemestral
-                            const diasCount = diasComunes(cb, existing).length;
-                            nuevosMenoresNoLab += diasCount;
+                            nuevosMenoresNoLab += contarDiasComunes(cb, existing);
                         } else if (ev.tipo === 'permitido_lab') {
-                            nuevosPermitidos += diasComunes(cb, existing).length;
+                            nuevosPermitidos += contarDiasComunes(cb, existing);
                         }
                     }
                 }
@@ -256,9 +265,9 @@ function createPairwiseOverlapRule(config, esVacaciones, admitirTraslapesPermiti
                     const ev = evaluarPar(cb, candidateBlocks[j]);
                     if (!ev.ok) return { ok: false, code: 'TRASLAPE_EXCEDIDO' };
                     if (ev.tipo === 'menor_no_lab') {
-                        nuevosMenoresNoLab += diasComunes(cb, candidateBlocks[j]).length;
+                        nuevosMenoresNoLab += contarDiasComunes(cb, candidateBlocks[j]);
                     } else if (ev.tipo === 'permitido_lab') {
-                        nuevosPermitidos += diasComunes(cb, candidateBlocks[j]).length;
+                        nuevosPermitidos += contarDiasComunes(cb, candidateBlocks[j]);
                     }
                 }
             }
@@ -395,27 +404,42 @@ export function createSchedulePolicy(config = FIUSAC_BASE_POLICY, opts = {}) {
             };
         },
 
+        /**
+         * Devuelve `{ ok, code? }` y, si es asignable, los deltas de traslapes que
+         * aportaría (`deltaMenoresNoLab`, `deltaPermitidos`) para que el solver
+         * pueda acotar y reutilizarlos en `apply` sin recalcular.
+         */
         canAssign(state, candidate) {
             const blocks = candidate.bloques || [];
+            let deltaMenoresNoLab = 0;
+            let deltaPermitidos = 0;
             if (!admitirTraslapesPermitidos) {
                 const z = ZeroOverlapRule.checkIncremental(state, blocks);
                 if (!z.ok) return z;
             } else {
                 const p = pairwiseRule.checkIncremental(state, blocks);
                 if (!p.ok) return p;
+                deltaMenoresNoLab = p.deltaMenoresNoLab || 0;
+                deltaPermitidos = p.deltaPermitidos || 0;
             }
             const d = dailyRule.checkIncremental(state, blocks);
             if (!d.ok) return d;
-            return { ok: true };
+            return { ok: true, deltaMenoresNoLab, deltaPermitidos };
         },
 
-        apply(state, candidate) {
+        /**
+         * @param {Object} state
+         * @param {Object} candidate
+         * @param {{ deltaMenoresNoLab?: number, deltaPermitidos?: number }} [precheck]
+         *   Resultado previo de `canAssign` sobre el MISMO estado (evita recalcular).
+         */
+        apply(state, candidate, precheck = null) {
             const blocks = candidate.bloques || [];
             let deltaMenores = 0;
             let deltaPermitidos = 0;
 
             if (admitirTraslapesPermitidos) {
-                const p = pairwiseRule.checkIncremental(state, blocks);
+                const p = precheck && precheck.ok ? precheck : pairwiseRule.checkIncremental(state, blocks);
                 deltaMenores = p.deltaMenoresNoLab || 0;
                 deltaPermitidos = p.deltaPermitidos || 0;
             }
