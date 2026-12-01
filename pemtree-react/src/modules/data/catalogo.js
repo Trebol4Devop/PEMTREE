@@ -18,7 +18,7 @@ const CATALOGO_URL = '/json/catalogo.json';
 
 let catalogo = null;          // objeto completo del catálogo (o null si aún no carga)
 let catalogoPromise = null;   // evita fetchs duplicados mientras carga
-let reputacionCache = null;   // Map<"curso_codigo|seccion", { curso_codigo, seccion, total, recomendados, pct_recomienda, miVoto }>
+let reputacionCache = null;   // Map<"curso_codigo|tipo_seccion|seccion", { curso_codigo, tipo_seccion, seccion, total, recomendados, pct_recomienda, miVoto }>
 let reputacionPromise = null;
 let docenteIndex = null;      // Map<id catálogo `doc_*`, docente> (caché perezoso)
 
@@ -154,10 +154,11 @@ export function getDocentesDeCurso(codigo, { rol, activos = true } = {}) {
 
 // ---------- Reputación de Secciones (Supabase) ----------
 
-export function claveSeccion(cursoCodigo, seccion) {
+export function claveSeccion(cursoCodigo, seccion, tipoSeccion = 'MAGISTRAL') {
     const c = String(cursoCodigo || '').trim();
+    const t = String(tipoSeccion || 'MAGISTRAL').trim().toUpperCase();
     const s = String(seccion || '').trim().toUpperCase();
-    return `${c}|${s}`;
+    return `${c}|${t}|${s}`;
 }
 
 export async function cargarReputacion(force = false) {
@@ -172,12 +173,14 @@ export async function cargarReputacion(force = false) {
         try {
             const { data, error } = await supabase
                 .from('seccion_reputation')
-                .select('curso_codigo, seccion, total, recomendados, pct_recomienda');
+                .select('curso_codigo, tipo_seccion, seccion, total, recomendados, pct_recomienda');
             if (error) throw error;
             for (const fila of data || []) {
-                const key = claveSeccion(fila.curso_codigo, fila.seccion);
+                const tipoSeccion = String(fila.tipo_seccion || 'MAGISTRAL').trim().toUpperCase();
+                const key = claveSeccion(fila.curso_codigo, fila.seccion, tipoSeccion);
                 map.set(key, {
                     curso_codigo: String(fila.curso_codigo).trim(),
+                    tipo_seccion: tipoSeccion,
                     seccion: String(fila.seccion).trim().toUpperCase(),
                     total: fila.total,
                     recomendados: fila.recomendados,
@@ -190,13 +193,15 @@ export async function cargarReputacion(force = false) {
             if (user) {
                 const { data: misVotos, error: errVotos } = await supabase
                     .from('seccion_reviews')
-                    .select('curso_codigo, seccion, recomienda')
+                    .select('curso_codigo, tipo_seccion, seccion, recomienda')
                     .eq('user_id', user.id);
                 if (!errVotos) {
                     for (const voto of misVotos || []) {
-                        const key = claveSeccion(voto.curso_codigo, voto.seccion);
+                        const tipoSeccion = String(voto.tipo_seccion || 'MAGISTRAL').trim().toUpperCase();
+                        const key = claveSeccion(voto.curso_codigo, voto.seccion, tipoSeccion);
                         const rec = map.get(key) || {
                             curso_codigo: String(voto.curso_codigo).trim(),
+                            tipo_seccion: tipoSeccion,
                             seccion: String(voto.seccion).trim().toUpperCase(),
                             total: 0,
                             recomendados: 0,
@@ -217,9 +222,9 @@ export async function cargarReputacion(force = false) {
     return reputacionPromise;
 }
 
-export function getReputacionSeccion(cursoCodigo, seccion) {
+export function getReputacionSeccion(cursoCodigo, seccion, tipoSeccion = 'MAGISTRAL') {
     if (!reputacionCache || !cursoCodigo || !seccion) return null;
-    return reputacionCache.get(claveSeccion(cursoCodigo, seccion)) || null;
+    return reputacionCache.get(claveSeccion(cursoCodigo, seccion, tipoSeccion)) || null;
 }
 
 /**
@@ -236,10 +241,10 @@ export function nivelReputacion(reputacion) {
 }
 
 /**
- * Registra/actualiza el voto del usuario actual sobre una sección de curso (1 voto por usuario/curso/sección).
+ * Registra/actualiza el voto del usuario actual sobre una sección de curso (1 voto por usuario/curso/tipo_sección/sección).
  * @returns {{data:object|null, error:object|null}}
  */
-export async function recomendarSeccion(cursoCodigo, seccion, recomienda) {
+export async function recomendarSeccion(cursoCodigo, seccion, recomienda, tipoSeccion = 'MAGISTRAL') {
     if (!isSupabaseConfigured || !supabase) {
         return { data: null, error: { message: 'Supabase no está configurado' } };
     }
@@ -251,26 +256,25 @@ export async function recomendarSeccion(cursoCodigo, seccion, recomienda) {
         return { data: null, error: { message: 'Necesitas iniciar sesión para opinar' } };
     }
     const c = String(cursoCodigo).trim();
+    const t = String(tipoSeccion || 'MAGISTRAL').trim().toUpperCase();
     const s = String(seccion).trim().toUpperCase();
     const { data, error } = await supabase
         .from('seccion_reviews')
         .upsert(
-            { curso_codigo: c, seccion: s, user_id: user.id, recomienda: !!recomienda },
-            { onConflict: 'curso_codigo,seccion,user_id' }
+            {
+                curso_codigo: c,
+                tipo_seccion: t,
+                seccion: s,
+                user_id: user.id,
+                recomienda: !!recomienda,
+            },
+            { onConflict: 'curso_codigo,tipo_seccion,seccion,user_id' }
         );
     if (!error) {
         reputacionCache = null;
         reputacionPromise = null;
     }
     return { data, error };
-}
-
-// Compatibilidad / Aliases
-export function getReputacionDocente() { return null; }
-export function reputacionPorNombre() { return null; }
-export function recomendarDocente() { return { data: null, error: { message: 'Las recomendaciones ahora son por sección' } }; }
-export function docentesDeCursoConReputacion(codigo, { rol, activos = true } = {}) {
-    return getDocentesDeCurso(codigo, { rol, activos });
 }
 
 // ---------- Modelo v4: secciones, docentes por periodo y recomendaciones ----------
@@ -312,7 +316,7 @@ export function getDocentesDeCursoEnPeriodo(codigo, { ciclo, tipoPeriodo, rol, a
         .filter(d => (!ciclo && !tipoPeriodo) || (d.cursos || []).some(cu =>
             cu.codigo === String(codigo) && (cu.secciones || []).some(matchSeccion)
         ))
-        .map(d => ({ ...d, reputacion: getReputacionDocente(d) }));
+        .map(d => ({ ...d, reputacion: null }));
 }
 
 /**
