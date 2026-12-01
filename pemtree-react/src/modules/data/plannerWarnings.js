@@ -84,9 +84,12 @@ export function advertenciasDeCurso(codigo, tipoPeriodo) {
     const pcts = [];
     const seccionesVistas = new Set();
     for (const s of secciones) {
-        if (!s.seccion || seccionesVistas.has(s.seccion)) continue;
-        seccionesVistas.add(s.seccion);
-        const rep = getReputacionSeccion(codigo, s.seccion);
+        if (!s.seccion) continue;
+        const tipoSeccion = s.tipoSeccion || 'MAGISTRAL';
+        const key = `${tipoSeccion}|${s.seccion}`;
+        if (seccionesVistas.has(key)) continue;
+        seccionesVistas.add(key);
+        const rep = getReputacionSeccion(codigo, s.seccion, tipoSeccion);
         if (rep && rep.total > 0 && rep.pct_recomienda != null) pcts.push(rep.pct_recomienda);
     }
     let reputacion = null;

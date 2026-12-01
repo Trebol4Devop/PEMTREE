@@ -13,13 +13,13 @@ function nivelSentimiento(pct) {
  * con icono de opiniones, y botones de recomendar/no recomendar.
  * Vinculado exclusivamente al curso y su sección (sin vincular nombres personales).
  */
-export default function DocenteReviews({ cursoCodigo, seccion }) {
+export default function DocenteReviews({ cursoCodigo, seccion, tipoSeccion = 'MAGISTRAL' }) {
     const [, setVersion] = useState(0);
     const [busy, setBusy] = useState(false);
     const [needLogin, setNeedLogin] = useState(false);
     const [feedback, setFeedback] = useState(null);
 
-    const rep = (cursoCodigo && seccion) ? getReputacionSeccion(cursoCodigo, seccion) : null;
+    const rep = (cursoCodigo && seccion) ? getReputacionSeccion(cursoCodigo, seccion, tipoSeccion) : null;
 
     useEffect(() => {
         if (!cursoCodigo || !seccion) return;
@@ -28,7 +28,7 @@ export default function DocenteReviews({ cursoCodigo, seccion }) {
             .catch(() => {})
             .finally(() => { if (active) setVersion(v => v + 1); });
         return () => { active = false; };
-    }, [cursoCodigo, seccion]);
+    }, [cursoCodigo, seccion, tipoSeccion]);
 
     if (!cursoCodigo || !seccion) return null;
 
@@ -40,7 +40,7 @@ export default function DocenteReviews({ cursoCodigo, seccion }) {
         setBusy(true);
         setFeedback(null);
         setNeedLogin(false);
-        const { error } = await recomendarSeccion(cursoCodigo, seccion, recomienda);
+        const { error } = await recomendarSeccion(cursoCodigo, seccion, recomienda, tipoSeccion);
         if (error) {
             setFeedback({ type: 'error', text: error.message });
             if (error.message && /iniciar sesi/i.test(error.message)) setNeedLogin(true);

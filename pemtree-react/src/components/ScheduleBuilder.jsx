@@ -2003,7 +2003,20 @@ export default function ScheduleBuilder({ openHelp }) {
                                 <Check size={10} />
                                 </span>
                             )}
-                            <DocenteReviews cursoCodigo={curso.codigo || first.codigo} seccion={first.seccion} />
+                            <DocenteReviews
+                                cursoCodigo={curso.codigo || first.codigo}
+                                seccion={first.seccion}
+                                tipoSeccion={
+                                    ({
+                                        LAB: 'LABORATORIO',
+                                        LABORATORIO: 'LABORATORIO',
+                                        PRACTICA: 'PRACTICA',
+                                        DIBUJO: 'DIBUJO',
+                                        TRABAJO_DIRIGIDO: 'TRABAJO_DIRIGIDO',
+                                        MAGISTRAL: 'MAGISTRAL',
+                                    }[String(first.tipoSeccion || first.tipo || 'MAGISTRAL').trim().toUpperCase()] || 'MAGISTRAL')
+                                }
+                            />
                             </div>
                         );
                     })}
