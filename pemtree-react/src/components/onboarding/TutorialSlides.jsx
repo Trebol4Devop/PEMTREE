@@ -7,9 +7,9 @@ import { SCREENS } from '../../onboarding/tutorials';
  * Slides reutilizables del tutorial de una pantalla. Contenido completo
  * (paso actual + navegación). Lo usan el TutorialModal y el centro de ayuda.
  */
-export default function TutorialSlides({ screenKey, isDarkMode, onFinish, onOpenHelp }) {
+export default function TutorialSlides({ screenKey, isDarkMode, onFinish, onOpenHelp, initialStep = 0 }) {
   const screen = SCREENS[screenKey];
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(initialStep);
 
   if (!screen || !Array.isArray(screen.pasos) || screen.pasos.length === 0) {
     return null;

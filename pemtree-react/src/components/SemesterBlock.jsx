@@ -1,3 +1,4 @@
+import { CalendarCheck } from 'lucide-react';
 import CourseChip from './CourseChip';
 
 const ORDINAL_SEMESTERS = [
@@ -16,7 +17,7 @@ const ORDINAL_SEMESTERS = [
     'DUODÉCIMO',
 ];
 
-export default function SemesterBlock({ semesterNum, courses, maxCredits, suficiencias, onDrop, onRemoveChip, onToggleSuficiencia, mergedMap, advertenciasMap, blockId }) {
+export default function SemesterBlock({ semesterNum, courses, maxCredits, suficiencias, onDrop, onRemoveChip, onToggleSuficiencia, mergedMap, advertenciasMap, blockId, onOpenOptimizer }) {
     const regularCourses = courses.filter(c => !suficiencias.includes(c.id));
     const suficienciaCourses = courses.filter(c => suficiencias.includes(c.id));
     const totalCredits = courses.reduce((sum, c) => sum + (c.creditos || 0), 0);
@@ -51,9 +52,27 @@ export default function SemesterBlock({ semesterNum, courses, maxCredits, sufici
                             <small>{ordinalTitle}</small>
                             <small>SEMESTRE</small>
                         </div>
-                        <span className={`planner-block-credits ${isOver ? 'planner-credits-over' : isNear ? 'planner-credits-near' : ''}`}>
-                            {totalCredits}/{maxCredits} cr
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                            <span className={`planner-block-credits ${isOver ? 'planner-credits-over' : isNear ? 'planner-credits-near' : ''}`}>
+                                {totalCredits}/{maxCredits} cr
+                            </span>
+                            {onOpenOptimizer && (
+                                <button
+                                    type="button"
+                                    disabled={regularCourses.length === 0}
+                                    onClick={() => onOpenOptimizer({ blockId: blockId || `sem-${semesterNum}`, tipo: 'sem', numero: semesterNum, courses: regularCourses })}
+                                    aria-label="Generar horario óptimo"
+                                    title={regularCourses.length === 0 ? 'Agrega al menos un curso para generar horario óptimo' : 'Generar horario óptimo'}
+                                    className={`border-0 bg-transparent p-0 text-inherit inline-flex items-center justify-center transition-opacity max-sm:min-w-[44px] max-sm:min-h-[44px] ${
+                                        regularCourses.length === 0
+                                            ? 'opacity-40 cursor-not-allowed'
+                                            : 'opacity-60 hover:opacity-100 cursor-pointer'
+                                    }`}
+                                >
+                                    <CalendarCheck size={14} />
+                                </button>
+                            )}
+                        </div>
                     </div>
                     <div className="planner-sem-divider" />
                 </div>

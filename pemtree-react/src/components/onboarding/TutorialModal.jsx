@@ -8,7 +8,7 @@ import useCloseOnEscape from './useCloseOnEscape';
  * Se muestra la primera vez que se entra a cada pantalla y también se puede
  * reabrir desde el botón de ayuda (?).
  */
-export default function TutorialModal({ screenKey, isDarkMode, onClose, onOpenHelp }) {
+export default function TutorialModal({ screenKey, isDarkMode, onClose, onOpenHelp, initialStep = 0 }) {
   const screen = SCREENS[screenKey];
 
   useCloseOnEscape(onClose);
@@ -23,13 +23,16 @@ export default function TutorialModal({ screenKey, isDarkMode, onClose, onOpenHe
       onClose={onClose}
       title={screen.titulo}
       size="lg"
+      zIndexClass="z-[60]"
       className="max-w-[640px]"
     >
       <TutorialSlides
+        key={`${screenKey}-${initialStep}`}
         screenKey={screenKey}
         isDarkMode={isDarkMode}
         onFinish={onClose}
         onOpenHelp={onOpenHelp}
+        initialStep={initialStep}
       />
     </Modal>
   );

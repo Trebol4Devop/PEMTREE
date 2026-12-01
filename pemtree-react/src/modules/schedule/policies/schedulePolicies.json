@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "policies": [
+    {
+      "policyKey": "fiusac-default",
+      "carreraId": null,
+      "tipoPeriodo": null,
+      "vigenteDesdeCiclo": null,
+      "version": "2026.1",
+      "config": {
+        "maxTraslapeNoLabMin": 50,
+        "maxTraslapesNoLabPermitidos": 1,
+        "tiposTraslapePermitido": ["LABORATORIO", "PRACTICA"],
+        "tiposNoLab": ["MAGISTRAL", "TRABAJO_DIRIGIDO", "DIBUJO"],
+        "maxHorasNoLabVacaciones": 4,
+        "permitirTraslapeNoLabVacaciones": false,
+        "acoplarLabConMagistral": false
+      }
+    }
+  ]
+}

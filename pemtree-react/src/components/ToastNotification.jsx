@@ -6,7 +6,19 @@ export default function ToastNotification({ toasts, onRemove }) {
             {toasts.map(toast => (
                 <div key={toast.id} className={`planner-toast planner-toast-${toast.type}`}>
                     <span>{toast.message}</span>
-                    <button onClick={() => onRemove(toast.id)} className="planner-toast-close">
+                    {toast.action && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                toast.action.onClick();
+                                onRemove(toast.id);
+                            }}
+                            className="planner-toast-action"
+                        >
+                            {toast.action.label}
+                        </button>
+                    )}
+                    <button onClick={() => onRemove(toast.id)} className="planner-toast-close" aria-label="Cerrar aviso">
                         <X size={14} />
                     </button>
                 </div>
