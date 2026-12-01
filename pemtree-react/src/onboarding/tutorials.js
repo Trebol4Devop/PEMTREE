@@ -26,6 +26,8 @@ import {
   Hand,
   GraduationCap,
   ListChecks,
+  CalendarCheck,
+  RotateCcw,
 } from 'lucide-react';
 
 export const SCREEN_KEYS = {
@@ -36,6 +38,8 @@ export const SCREEN_KEYS = {
   FORO: 'foro',
   GRUPOS: 'grupos',
 };
+
+export const OPTIMAL_SCHEDULE_TUTORIAL_STEP = 6;
 
 export const SCREENS = {
   visualizador: {
@@ -131,6 +135,36 @@ export const SCREENS = {
           'Puedes planificar un segundo pensum (carrera simultánea) y compartir tu plan con otros estudiantes ' +
           'mediante un enlace.',
       },
+      {
+        icon: CalendarCheck,
+        titulo: 'Generador de horarios óptimos',
+        descripcion:
+          'Pulsa el ícono de calendario en el encabezado de cualquier bloque con cursos para generar alternativas ' +
+          'de horario. El sistema infiere automáticamente el período por paridad (impar → 1, par → 2) y avisa si ' +
+          'el ciclo vigente usa datos históricos.',
+      },
+      {
+        icon: ThumbsUp,
+        titulo: 'Priorización por votación',
+        descripcion:
+          'Las combinaciones se ordenan priorizando secciones mejor valoradas (de forma independiente entre magistral, ' +
+          'laboratorio y práctica), menos huecos y menos días activos.',
+      },
+      {
+        icon: Clock,
+        titulo: 'Regla: traslapes en el generador',
+        tema: true,
+        descripcion:
+          'Puedes exigir cero traslapes o activar traslapes permitidos: en semestre se admite hasta 1 traslape menor ' +
+          '(≤50 min) entre clases y traslapes con laboratorio/práctica; en vacaciones se exige 0 traslapes magistrales y máximo 4h diarias.',
+      },
+      {
+        icon: RotateCcw,
+        titulo: 'Respaldo automático y deshacer',
+        descripcion:
+          'Si el período ya tenía un horario guardado, el generador pide confirmación y crea una copia de seguridad. ' +
+          'Tras aplicar, puedes revertir en un clic con «Deshacer» o desde «Restaurar horario anterior» en el Armador.',
+      },
     ],
   },
 
@@ -181,6 +215,13 @@ export const SCREENS = {
         descripcion:
           'Si el portal de la facultad no publicó el periodo vigente, la app te avisa que muestra los datos del ' +
           'ciclo anterior.',
+      },
+      {
+        icon: CalendarCheck,
+        titulo: 'Generador desde el Planificador',
+        descripcion:
+          'También puedes generar horarios óptimos directamente desde cualquier bloque del Planificador y aplicarlos aquí. ' +
+          'Si reemplazas un horario existente, aparecerá «Restaurar horario anterior» en la barra superior.',
       },
     ],
   },

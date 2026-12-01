@@ -32,6 +32,7 @@ export default function HelpModal({ screenKey, isDarkMode, onClose }) {
       title={screen ? `Ayuda: ${screen.titulo}` : 'Centro de ayuda'}
       icon={Info}
       size="lg"
+      zIndexClass="z-[60]"
       className="max-w-[720px]"
     >
       <div className={`flex border-b -mx-5 -mt-5 mb-4 ${isDarkMode ? 'border-[#3E4C5E]' : 'border-[#DFE1E6]'}`}>

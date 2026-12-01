@@ -23,6 +23,7 @@ export function OnboardingProvider({ children }) {
   const { isDarkMode } = useTheme();
   const [announcementsOpen, setAnnouncementsOpen] = useState(false);
   const [tutorialScreen, setTutorialScreen] = useState(null);
+  const [tutorialInitialStep, setTutorialInitialStep] = useState(0);
   const [helpScreen, setHelpScreen] = useState(null);
   const currentScreenRef = useRef(null);
 
@@ -47,6 +48,7 @@ export function OnboardingProvider({ children }) {
       /* localStorage no disponible */
     }
     if (!bienvenidaVista) {
+      setTutorialInitialStep(0);
       setTutorialScreen(key);
     }
   }, []);
@@ -67,6 +69,7 @@ export function OnboardingProvider({ children }) {
         /* localStorage no disponible */
       }
       if (!bienvenidaVista) {
+        setTutorialInitialStep(0);
         setTutorialScreen(key);
       }
     }
@@ -81,6 +84,12 @@ export function OnboardingProvider({ children }) {
       }
     }
     setTutorialScreen(null);
+    setTutorialInitialStep(0);
+  }, []);
+
+  const openTutorialStep = useCallback((key, initialStep = 0) => {
+    setTutorialInitialStep(initialStep);
+    setTutorialScreen(key || currentScreenRef.current);
   }, []);
 
   const openHelp = useCallback((key) => {
@@ -91,15 +100,19 @@ export function OnboardingProvider({ children }) {
     setHelpScreen(null);
   }, []);
 
+  const isOnboardingModalOpen = Boolean(announcementsOpen || tutorialScreen || helpScreen);
+
   const value = useMemo(
     () => ({
       registerScreen,
       dismissAnnouncements,
       dismissTutorial,
+      openTutorialStep,
       openHelp,
       closeHelp,
+      isOnboardingModalOpen,
     }),
-    [registerScreen, dismissAnnouncements, dismissTutorial, openHelp, closeHelp],
+    [registerScreen, dismissAnnouncements, dismissTutorial, openTutorialStep, openHelp, closeHelp, isOnboardingModalOpen],
   );
 
   return (
@@ -117,6 +130,7 @@ export function OnboardingProvider({ children }) {
         <TutorialModal
           screenKey={tutorialScreen}
           isDarkMode={isDarkMode}
+          initialStep={tutorialInitialStep}
           onClose={() => dismissTutorial(tutorialScreen)}
           onOpenHelp={() => {
             dismissTutorial(tutorialScreen);
