@@ -2,7 +2,9 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Plus, X, BookOpen, Copy, Pencil, Trash2, Share2, Upload, Download, Check, MessageCircle, Mail } from 'lucide-react';
 import { cursoMap, getPensumKey, listAvailablePensums } from '../modules/data/cursos';
 import { construirCursosDesdeCatalogo } from '../modules/data/importFromJSON';
-import { cargarCatalogo, cargarReputacion } from '../modules/data/catalogo';
+import { cargarCatalogo, cargarReputacion, getCarreraDePensum } from '../modules/data/catalogo';
+import { restoreScheduleBackup } from '../modules/schedule';
+import OptimalScheduleModal from './schedule-optimizer/OptimalScheduleModal';
 import { advertenciasDeCurso, horasMagistralesCurso, totalMagistralVacaciones, tipoPeriodoDeBloque } from '../modules/data/plannerWarnings';
 import CoursePool from './CoursePool';
 import SemesterBlock from './SemesterBlock';
@@ -229,6 +231,7 @@ export default function Planner({ currentPensum, openHelp }) {
     const [showImportModal, setShowImportModal] = useState(() => sharedPlanData !== null);
     const [linkCopied, setLinkCopied] = useState(false);
     const [pastedCodeInput, setPastedCodeInput] = useState('');
+    const [optimizerTarget, setOptimizerTarget] = useState(null);
 
     const [promedio, setPromedio] = useState(() => {
         try {
@@ -315,6 +318,18 @@ export default function Planner({ currentPensum, openHelp }) {
         }
         setSecondLoading(false);
     }
+
+    const optimizerCarreraIds = useMemo(() => {
+        if (!avisosListos) return [];
+        const ids = [];
+        const c1 = getCarreraDePensum(currentPensum);
+        if (c1?.id) ids.push(c1.id);
+        if (simultaneous && secondPensum) {
+            const c2 = getCarreraDePensum(secondPensum);
+            if (c2?.id && !ids.includes(c2.id)) ids.push(c2.id);
+        }
+        return ids;
+    }, [avisosListos, currentPensum, simultaneous, secondPensum]);
 
     const maxCredits = useMemo(() => getMaxCredits(promedio, simultaneous), [promedio, simultaneous]);
 
@@ -1087,6 +1102,7 @@ export default function Planner({ currentPensum, openHelp }) {
                                                     mergedMap={simultaneous ? mergedCursoMap : null}
                                                     advertenciasMap={avisosData.porId}
                                                     blockId={block.id}
+                                                    onOpenOptimizer={setOptimizerTarget}
                                                 />
                                             );
                                         } else if (block.type === 'vacation') {
@@ -1102,6 +1118,7 @@ export default function Planner({ currentPensum, openHelp }) {
                                                     advertenciasMap={avisosData.porId}
                                                     blockId={block.id}
                                                     magTotales={avisosData.vacaciones.get(block.id)}
+                                                    onOpenOptimizer={setOptimizerTarget}
                                                 />
                                             );
                                         } else if (block.type === 'vacation_hidden') {
@@ -1402,6 +1419,33 @@ export default function Planner({ currentPensum, openHelp }) {
                     </div>
                 )}
             </Modal>
+
+            {optimizerTarget && (
+                <OptimalScheduleModal
+                    isOpen={!!optimizerTarget}
+                    onClose={() => setOptimizerTarget(null)}
+                    bloque={{ tipo: optimizerTarget.tipo, numero: optimizerTarget.numero }}
+                    cursosObjetivo={(optimizerTarget.courses || []).map(c => String(c.codigo))}
+                    carreraIds={optimizerCarreraIds}
+                    pensumFile={currentPensum}
+                    promedio={promedio}
+                    simultaneous={simultaneous}
+                    onApplied={({ periodId, periodLabel }) => {
+                        setOptimizerTarget(null);
+                        addToast(`Horario óptimo aplicado en ${periodLabel}.`, 'success', {
+                            duration: 9000,
+                            action: {
+                                label: 'Deshacer',
+                                onClick: () => {
+                                    if (restoreScheduleBackup(periodId)) {
+                                        addToast(`Se restauró el horario anterior de ${periodLabel}.`, 'success');
+                                    }
+                                },
+                            },
+                        });
+                    }}
+                />
+            )}
         </div>
     );
 }

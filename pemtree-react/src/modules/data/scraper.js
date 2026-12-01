@@ -1,8 +1,7 @@
 import { getHorariosPorPeriodo } from './catalogo.js';
+import { PolicyRegistry } from '../schedule/policy.js';
 
 let cachedData = {};
-
-const DIAS_SEMANA = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'];
 
 const TIPO_LAB = 'LABORATORIO';
 const TIPO_PRACTICA = 'PRACTICA';
@@ -66,48 +65,26 @@ export function hayTraslape(h1, h2) {
     return calcularTraslapeMinutos(h1, h2) > 0;
 }
 
-function agruparPorDia(horarios) {
-    const porDia = {};
-    for (const dia of DIAS_SEMANA) porDia[dia] = [];
-    
-    for (const h of horarios) {
-        for (const dia of (h.dias || [])) {
-            if (porDia[dia]) porDia[dia].push(h);
-        }
-    }
-    return porDia;
-}
-
 export function detectarConflictosSemestral(horarios) {
-    const conflictos = [];
-    const traslapesMenores = [];
-    const porDia = agruparPorDia(horarios);
-    
-    for (const [dia, cursos] of Object.entries(porDia)) {
-        if (cursos.length < 2) continue;
-        
-        for (let i = 0; i < cursos.length; i++) {
-            for (let j = i + 1; j < cursos.length; j++) {
-                const a = cursos[i];
-                const b = cursos[j];
-                
-                // Labs y prácticas siempre permitidos
-                if (esTraslapePermitido(a) || esTraslapePermitido(b)) continue;
-                
-                const traslape = calcularTraslapeMinutos(a, b);
-                if (traslape === 0) continue;
-                
-                const info = { dia, curso1: a, curso2: b, minutos: traslape };
-                
-                if (traslape > 50) {
-                    conflictos.push(info);
-                } else {
-                    traslapesMenores.push(info);
-                }
-            }
-        }
-    }
-    
+    const policy = PolicyRegistry.resolvePolicy({
+        tipoPeriodo: 'semestre-impar',
+        admitirTraslapesPermitidos: true,
+    });
+    const ev = policy.evaluateFull(horarios);
+
+    const conflictos = ev.conflictos.map(c => ({
+        dia: c.dia,
+        curso1: c.b1.raw || c.b1,
+        curso2: c.b2.raw || c.b2,
+        minutos: c.minutos,
+    }));
+    const traslapesMenores = ev.traslapesMenores.map(c => ({
+        dia: c.dia,
+        curso1: c.b1.raw || c.b1,
+        curso2: c.b2.raw || c.b2,
+        minutos: c.minutos,
+    }));
+
     return {
         conflictos,
         traslapesMenores50: traslapesMenores,
@@ -117,48 +94,31 @@ export function detectarConflictosSemestral(horarios) {
 }
 
 export function validarReglasVacaciones(horarios) {
-    const errores = [];
-    const porDia = agruparPorDia(horarios);
-    
-    for (const [dia, cursos] of Object.entries(porDia)) {
-        const noLabs = cursos.filter(s => !esTraslapePermitido(s));
+    const policy = PolicyRegistry.resolvePolicy({
+        tipoPeriodo: 'vacaciones-impar',
+        admitirTraslapesPermitidos: true,
+    });
+    const ev = policy.evaluateFull(horarios);
 
-        // Verificar traslapes entre clases que sí requieren validación (no permitido ninguno)
-        for (let i = 0; i < noLabs.length; i++) {
-            for (let j = i + 1; j < noLabs.length; j++) {
-                if (hayTraslape(noLabs[i], noLabs[j])) {
-                    errores.push({
-                        tipo: 'TRASLAPE',
-                        dia,
-                        curso1: noLabs[i],
-                        curso2: noLabs[j]
-                    });
-                }
-            }
-        }
-        
-        // Verificar límite de 4 horas (solo no-labs cuentan)
-        let totalMinutos = 0;
-        for (const c of noLabs) {
-            totalMinutos += duracionMinutos(c);
-        }
-        
-        const horas = totalMinutos / 60;
-        if (horas > 4) {
-            errores.push({
-                tipo: 'LIMITE_HORAS',
-                dia,
-                horas: parseFloat(horas.toFixed(2)),
-                max: 4
-            });
-        }
-    }
-    
+    const traslapes = ev.conflictos.map(c => ({
+        tipo: 'TRASLAPE',
+        dia: c.dia,
+        curso1: c.b1.raw || c.b1,
+        curso2: c.b2.raw || c.b2,
+    }));
+    const limitesHoras = ev.limitesHoras.map(l => ({
+        tipo: 'LIMITE_HORAS',
+        dia: l.dia,
+        horas: l.horas,
+        max: l.maxHoras,
+    }));
+    const errores = [...traslapes, ...limitesHoras];
+
     return {
         errores,
         tieneErrores: errores.length > 0,
-        traslapes: errores.filter(e => e.tipo === 'TRASLAPE'),
-        limitesHoras: errores.filter(e => e.tipo === 'LIMITE_HORAS')
+        traslapes,
+        limitesHoras,
     };
 }
 

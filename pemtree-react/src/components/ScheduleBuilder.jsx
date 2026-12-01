@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, Fragment, useRef } from 'react';
-import { Calendar, Download, RefreshCw, Search, AlertTriangle, Check, X, ChevronRight, Clock, Pin, BookOpen, Trash2 } from 'lucide-react';
+import { Calendar, Download, RefreshCw, Search, AlertTriangle, Check, X, ChevronRight, Clock, Pin, BookOpen, Trash2, RotateCcw } from 'lucide-react';
 import {
     cargarHorarios,
     minutos as mins,
@@ -11,6 +11,7 @@ import {
         formatearDuracion
 } from '../modules/data/scraper';
 import { getPensumKey } from '../modules/data/cursos';
+import { getScheduleBackup, restoreScheduleBackup, SCHEDULE_UPDATED_EVENT } from '../modules/schedule/storage';
 import { cargarCatalogo, getCatalogo, getCarreraDePensum, getPensumInfo } from '../modules/data/catalogo';
 import { PALETAS, getCursoColor, getCursoBlockColors, getTextColor, getPaletteAccent } from '../theme/palettes';
 import { SCHEDULE_TOKENS } from '../theme/tokens';
@@ -123,6 +124,7 @@ export default function ScheduleBuilder({ openHelp }) {
     const [showResetConfirm, setShowResetConfirm] = useState(false);
     const [showCourses, setShowCourses] = useState(false);
     const [highlightedCourse, setHighlightedCourse] = useState(null);
+    const [backupVersion, setBackupVersion] = useState(0);
     const clickTimeoutRef = useRef(null);
     const highlightTimeoutRef = useRef(null);
     const [exportSettings, setExportSettings] = useState({
@@ -201,6 +203,31 @@ export default function ScheduleBuilder({ openHelp }) {
         if (!carrera) return null;
         return { nombre: info ? info.nombre : carrera.nombre, codes: new Set(carrera.cursos || []) };
     }, [catalogoListo, simultanea, segundaCarrera]);
+
+    const hasBackup = useMemo(() => {
+        void backupVersion;
+        void pensumFile;
+        return !!getScheduleBackup(currentPeriod);
+    }, [currentPeriod, pensumFile, backupVersion]);
+
+    useEffect(() => {
+        function handleScheduleUpdated(e) {
+            const targetPeriod = e?.detail?.period || currentPeriod;
+            if (targetPeriod === currentPeriod) {
+                setSelectedSections(parseSavedSections(localStorage.getItem(getScheduleStorageKey(currentPeriod))));
+                setBackupVersion(v => v + 1);
+            }
+        }
+        window.addEventListener(SCHEDULE_UPDATED_EVENT, handleScheduleUpdated);
+        return () => window.removeEventListener(SCHEDULE_UPDATED_EVENT, handleScheduleUpdated);
+    }, [currentPeriod]);
+
+    function handleRestoreBackup() {
+        if (restoreScheduleBackup(currentPeriod)) {
+            setSelectedSections(parseSavedSections(localStorage.getItem(getScheduleStorageKey(currentPeriod))));
+            setBackupVersion(v => v + 1);
+        }
+    }
 
     // persist current period to localStorage for cross-component communication
     useEffect(() => {
@@ -1746,6 +1773,19 @@ export default function ScheduleBuilder({ openHelp }) {
         </div>
 
         <div className="schedule-toolbar-actions">
+        {hasBackup && (
+            <Button
+                variant="primary"
+                size="sm"
+                onClick={handleRestoreBackup}
+                title="Restaurar el horario que tenías antes de aplicar el generador"
+                className="max-sm:min-h-[44px] whitespace-nowrap"
+            >
+                <RotateCcw size={14} className="mr-1" />
+                <span className="max-sm:hidden">Restaurar horario anterior</span>
+                <span className="sm:hidden">Restaurar</span>
+            </Button>
+        )}
         <button
           className="planner-pool-toggle-bar schedule-courses-toggle"
           onClick={() => setShowCourses(v => !v)}

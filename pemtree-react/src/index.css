@@ -1873,6 +1873,30 @@ html.dark .planner-toast-success {
     border-color: #2D4A40;
 }
 
+.planner-toast-action {
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: #3B6988;
+    font-weight: 800;
+    font-size: 0.78rem;
+    padding: 4px 8px;
+    min-height: 32px;
+    border-radius: 6px;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    white-space: nowrap;
+}
+.planner-toast-action:hover {
+    color: #2C526B;
+}
+html.dark .planner-toast-action {
+    color: #6BA3C8;
+}
+html.dark .planner-toast-action:hover {
+    color: #79B8FF;
+}
+
 .planner-toast-close {
     background: none;
     border: none;

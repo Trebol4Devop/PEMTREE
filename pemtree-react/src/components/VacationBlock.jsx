@@ -1,4 +1,4 @@
-import { AlertTriangle, Trash2 } from 'lucide-react';
+import { AlertTriangle, Trash2, CalendarCheck } from 'lucide-react';
 import CourseChip from './CourseChip';
 
 const ORDINAL_VACATIONS = [
@@ -17,7 +17,7 @@ const ORDINAL_VACATIONS = [
     'DUODÉCIMAS',
 ];
 
-export default function VacationBlock({ vacNum, courses, onDrop, onRemoveChip, mergedMap, onToggle, advertenciasMap, blockId, magTotales }) {
+export default function VacationBlock({ vacNum, courses, onDrop, onRemoveChip, mergedMap, onToggle, advertenciasMap, blockId, magTotales, onOpenOptimizer }) {
     const isFull = courses.length >= 2;
     const excedeMagistral = magTotales && magTotales.excede;
     const ordinalTitle = ORDINAL_VACATIONS[vacNum] || `${vacNum}ªs`;
@@ -50,6 +50,22 @@ export default function VacationBlock({ vacNum, courses, onDrop, onRemoveChip, m
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                             <span className="planner-block-capacity">{courses.length}/2</span>
+                            {onOpenOptimizer && (
+                                <button
+                                    type="button"
+                                    disabled={courses.length === 0}
+                                    onClick={() => onOpenOptimizer({ blockId: blockId || `vac-${vacNum}`, tipo: 'vac', numero: vacNum, courses })}
+                                    aria-label="Generar horario óptimo"
+                                    title={courses.length === 0 ? 'Agrega al menos un curso para generar horario óptimo' : 'Generar horario óptimo'}
+                                    className={`border-0 bg-transparent p-0 text-inherit inline-flex items-center justify-center transition-opacity max-sm:min-w-[44px] max-sm:min-h-[44px] ${
+                                        courses.length === 0
+                                            ? 'opacity-40 cursor-not-allowed'
+                                            : 'opacity-60 hover:opacity-100 cursor-pointer'
+                                    }`}
+                                >
+                                    <CalendarCheck size={13} />
+                                </button>
+                            )}
                             {onToggle && (
                                 <button
                                     type="button"

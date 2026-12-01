@@ -12,7 +12,7 @@ Este documento detalla los cambios necesarios en PostgreSQL/Supabase para soport
 | `public.seccion_reputation` | Recrear vista (`security_invoker = true`) agrupando por `(curso_codigo, tipo_seccion, seccion)` | **Sí** |
 | Políticas RLS de `seccion_reviews` | Sin cambios estructurales (verificar permisos `SELECT` en la vista recreada) | **Verificar** |
 | Preferencias de usuario (`contextoUsuario`) | Mantener en `localStorage` (sin tabla nueva; evita almacenar datos personales como carné) | No requiere BD |
-| `public.schedule_policies` | Tabla opcional para gestionar políticas de traslapes por carrera/ciclo sin redesplegar | **Opcional (Fase futura)** |
+| Políticas de horarios (`SchedulePolicy`) | Mantener 100% locales en `src/modules/schedule/policies/schedulePolicies.json` (resolución síncrona en `PolicyRegistry`) | No requiere BD |
 
 ---
 
@@ -149,44 +149,44 @@ Una vez aplicada la migración anterior, actualizar las consultas en `pemtree-re
 
 ---
 
-## 4. Cambio Opcional (Fase Futura): Políticas de Traslapes en BD
+## 4. Políticas de Horarios (100% Locales)
 
-En una primera versión, las `SchedulePolicy` pueden mantenerse versionadas en código (`src/modules/schedule/policies/`). Si más adelante se requiere ajustar reglas por carrera o por cambios institucionales **sin redesplegar el frontend**, se puede agregar la siguiente tabla de solo lectura pública:
+Las políticas se almacenan de forma estática en `src/modules/schedule/policies/schedulePolicies.json`, eliminando por completo la dependencia de Supabase para reglas académicas.
 
-```sql
-CREATE TABLE IF NOT EXISTS public.schedule_policies (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  policy_key text NOT NULL,              -- ej. 'fiusac-default', 'carrera:ciencias_y_sistemas'
-  carrera_id text,                       -- NULL = aplica a todas las carreras (base institucional)
-  tipo_periodo text,                     -- NULL = todos, o 'semestre-impar' | 'semestre-par' | 'vacaciones-impar' | 'vacaciones-par'
-  vigente_desde_ciclo text,              -- ej. 'ciclo-2026-2' (NULL = siempre vigente)
-  version text NOT NULL,                 -- ej. '2026.1'
-  config jsonb NOT NULL,                 -- objeto SchedulePolicyConfig
-  activo boolean NOT NULL DEFAULT true,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (policy_key, version)
-);
+### Estructura del archivo local
 
-ALTER TABLE public.schedule_policies ENABLE ROW LEVEL SECURITY;
-
--- Lectura pública para políticas activas
-CREATE POLICY "schedule_policies_select_public"
-  ON public.schedule_policies
-  FOR SELECT
-  TO anon, authenticated
-  USING (activo = true);
-
--- Escritura restringida solo a administradores (usando la función existente del proyecto)
-CREATE POLICY "schedule_policies_admin_write"
-  ON public.schedule_policies
-  FOR ALL
-  TO authenticated
-  USING (public.is_pemtree_admin())
-  WITH CHECK (public.is_pemtree_admin());
+```json
+{
+  "schemaVersion": 1,
+  "policies": [
+    {
+      "policyKey": "fiusac-default",
+      "carreraId": null,
+      "tipoPeriodo": null,
+      "vigenteDesdeCiclo": null,
+      "version": "2026.1",
+      "config": {
+        "maxTraslapeNoLabMin": 50,
+        "maxTraslapesNoLabPermitidos": 1,
+        "tiposTraslapePermitido": ["LABORATORIO", "PRACTICA"],
+        "tiposNoLab": ["MAGISTRAL", "TRABAJO_DIRIGIDO", "DIBUJO"],
+        "maxHorasNoLabVacaciones": 4,
+        "permitirTraslapeNoLabVacaciones": false,
+        "acoplarLabConMagistral": false
+      }
+    }
+  ]
+}
 ```
 
-> **Degradación elegante:** Si Supabase no está configurado (`supabase === null`) o falla la red, `PolicyRegistry` cae automáticamente a la política por defecto embebida en el cliente.
+### Resolución en `PolicyRegistry` (síncrona, determinista)
+
+Para una tupla `(carreraIds, tipoPeriodo, cicloId)`, se combinan las políticas vigentes (`vigenteDesdeCiclo == null || vigenteDesdeCiclo <= cicloId`) por orden de especificidad creciente sobre `config`:
+
+1. `carreraId: null, tipoPeriodo: null` (base institucional `fiusac-default`)
+2. `carreraId: null, tipoPeriodo: <exacto>` (override por período)
+3. `carreraId: <exacto>, tipoPeriodo: null` (override por carrera)
+4. `carreraId: <exacto>, tipoPeriodo: <exacto>` (override específico carrera + período)
 
 ---
 
