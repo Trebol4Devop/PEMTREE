@@ -373,7 +373,7 @@ export default function Recuento() {
                         <p className="text-sm text-[#5E6C84] dark:text-slate-400">
                             {error || 'Ocurrió un error al consolidar los datos de tu pensum.'}
                         </p>
-                        <Button variant="primary" onClick={handleRetry} className="mt-2 text-sm font-semibold !bg-[#3B6988] hover:!bg-[#2C526B] dark:!bg-[#6BA3C8] dark:hover:!bg-[#5690B6] dark:!text-[#0E1624]">
+                        <Button variant="primary" onClick={handleRetry} className="mt-2 text-sm font-semibold !bg-[#3B6988] hover:!bg-[#2C526B] !text-white hover:!text-white dark:!bg-[#6BA3C8] dark:hover:!bg-[#5690B6] dark:!text-[#0E1624]">
                             Reintentar
                         </Button>
                     </Card>
@@ -733,7 +733,7 @@ export default function Recuento() {
                                         variant="primary"
                                         size="sm"
                                         onClick={() => handleIrAHorario(periodoSeleccionadoId)}
-                                        className="self-start gap-1.5 !bg-[#3B6988] hover:!bg-[#2C526B] dark:!bg-[#6BA3C8] dark:hover:!bg-[#5690B6] dark:!text-[#0E1624]"
+                                        className="self-start gap-1.5 !bg-[#3B6988] hover:!bg-[#2C526B] !text-white hover:!text-white dark:!bg-[#6BA3C8] dark:hover:!bg-[#5690B6] dark:!text-[#0E1624]"
                                     >
                                         <span>Armar {nombrePeriodoSeleccionado}</span>
                                         <ArrowRight size={14} />
@@ -1002,7 +1002,7 @@ export default function Recuento() {
                                         variant="primary"
                                         size="sm"
                                         onClick={() => window.dispatchEvent(new Event('pemtree-open-auth-modal'))}
-                                        className="shrink-0 !bg-[#3B6988] hover:!bg-[#2C526B] dark:!bg-[#6BA3C8] dark:hover:!bg-[#5690B6] dark:!text-[#0E1624]"
+                                        className="shrink-0 !bg-[#3B6988] hover:!bg-[#2C526B] !text-white hover:!text-white dark:!bg-[#6BA3C8] dark:hover:!bg-[#5690B6] dark:!text-[#0E1624]"
                                     >
                                         Iniciar sesión
                                     </Button>
