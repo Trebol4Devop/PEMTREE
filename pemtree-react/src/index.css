@@ -252,18 +252,53 @@ html.dark .node-group:hover {
     filter: grayscale(100%) opacity(0.55) !important; 
 }
 
-.semester-label {
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.04em;
+.semester-header {
     pointer-events: none;
     user-select: none;
-    fill: #5E6C84;
-    opacity: 1;
+}
+
+.semester-header-corner {
+    fill: var(--primary, #3B6988);
+}
+
+.semester-header-number {
+    font-size: 32px;
+    font-weight: 900;
+    fill: #aeadad;
+}
+
+html.dark .semester-header-number {
+    fill: #94a3b8;
+}
+
+.semester-label {
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    fill: var(--primary, #3B6988);
 }
 
 html.dark .semester-label {
-    fill: #ffffff;
+    fill: var(--primary, #6BA3C8);
+}
+
+.semester-sublabel {
+    font-size: 10px;
+    font-weight: 700;
+    fill: #5E6C84;
+}
+
+html.dark .semester-sublabel {
+    fill: #94A3B8;
+}
+
+.semester-header-divider {
+    fill: var(--primary, #3B6988);
+    opacity: 0.85;
+}
+
+html.dark .semester-header-divider {
+    fill: var(--primary, #6BA3C8);
 }
 
 #curso-tooltip {
