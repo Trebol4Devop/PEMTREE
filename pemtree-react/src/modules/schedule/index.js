@@ -113,7 +113,7 @@ export {
     createSchedulePolicy,
     DIAS_SEMANA,
 } from './policy.js';
-export { resolverPeriodoDeBloque, calcularScoreVotoBayesiano } from './domains.js';
+export { resolverPeriodoDeBloque, bloqueDePeriodId, calcularScoreVotoBayesiano } from './domains.js';
 export {
     evaluarReglasAcademicas,
     calcularMaxCreditosPorPromedio,

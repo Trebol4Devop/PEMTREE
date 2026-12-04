@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, Fragment, useRef } from 'react';
-import { Calendar, Download, RefreshCw, Search, AlertTriangle, Check, X, ChevronRight, Clock, Pin, BookOpen, Trash2, RotateCcw } from 'lucide-react';
+import { Calendar, Download, RefreshCw, Search, AlertTriangle, Check, X, ChevronRight, Clock, Pin, BookOpen, Trash2, RotateCcw, Sparkles } from 'lucide-react';
 import {
     cargarHorarios,
     minutos as mins,
@@ -12,6 +12,10 @@ import {
 } from '../modules/data/scraper';
 import { getPensumKey } from '../modules/data/cursos';
 import { getScheduleBackup, restoreScheduleBackup, SCHEDULE_UPDATED_EVENT } from '../modules/schedule/storage';
+import { bloqueDePeriodId } from '../modules/schedule';
+import OptimalScheduleModal from './schedule-optimizer/OptimalScheduleModal';
+import ToastNotification from './ToastNotification';
+import { useToast } from '../hooks/useToast';
 import { cargarCatalogo, getCatalogo, getCarreraDePensum, getPensumInfo } from '../modules/data/catalogo';
 import { PALETAS, getCursoColor, getCursoBlockColors, getTextColor, getPaletteAccent } from '../theme/palettes';
 import { SCHEDULE_TOKENS } from '../theme/tokens';
@@ -122,9 +126,11 @@ export default function ScheduleBuilder({ openHelp }) {
     const savedSettingsRef = useRef(null);
     const [showExportModal, setShowExportModal] = useState(false);
     const [showResetConfirm, setShowResetConfirm] = useState(false);
+    const [showOptimizer, setShowOptimizer] = useState(false);
     const [showCourses, setShowCourses] = useState(false);
     const [highlightedCourse, setHighlightedCourse] = useState(null);
     const [backupVersion, setBackupVersion] = useState(0);
+    const { toasts, addToast, removeToast } = useToast();
     const clickTimeoutRef = useRef(null);
     const highlightTimeoutRef = useRef(null);
     const [exportSettings, setExportSettings] = useState({
@@ -228,6 +234,42 @@ export default function ScheduleBuilder({ openHelp }) {
             setBackupVersion(v => v + 1);
         }
     }
+
+    const optimizerCarreraIds = useMemo(() => {
+        if (!catalogoListo || !pensumFile) return [];
+        const ids = [];
+        const c1 = getCarreraDePensum(pensumFile);
+        if (c1?.id) ids.push(c1.id);
+        if (simultanea && segundaCarrera) {
+            const c2 = getCarreraDePensum(segundaCarrera);
+            if (c2?.id && !ids.includes(c2.id)) ids.push(c2.id);
+        }
+        return ids;
+    }, [catalogoListo, pensumFile, simultanea, segundaCarrera]);
+
+    const optimizerPromedio = useMemo(() => {
+        const key = pensumFile ? `pemtree_promedio_${pensumFile}` : 'pemtree_promedio_default';
+        const val = Number(localStorage.getItem(key));
+        return Number.isFinite(val) && val > 0 ? val : 0;
+    }, [pensumFile]);
+
+    const availableOptimizerCourses = useMemo(() => {
+        const seen = new Map();
+        for (const h of horarios) {
+            const code = String(h.codigo);
+            if (carreraInfo && !carreraInfo.codes.has(code)) {
+                if (!(segundaCarreraInfo && segundaCarreraInfo.codes.has(code))) continue;
+            }
+            if (!seen.has(code)) {
+                seen.set(code, { codigo: code, nombre: h.nombre || code });
+            }
+        }
+        return Array.from(seen.values()).sort((a, b) => a.codigo.localeCompare(b.codigo));
+    }, [horarios, carreraInfo, segundaCarreraInfo]);
+
+    const optimizerInitialCourses = useMemo(() => {
+        return Object.keys(selectedSections).filter(k => selectedSections[k]?.length > 0);
+    }, [selectedSections]);
 
     // persist current period to localStorage for cross-component communication
     useEffect(() => {
@@ -1786,6 +1828,19 @@ export default function ScheduleBuilder({ openHelp }) {
                 <span className="sm:hidden">Restaurar</span>
             </Button>
         )}
+        <Button
+            variant="primary"
+            size="sm"
+            onClick={() => setShowOptimizer(true)}
+            disabled={loading || horarios.length === 0}
+            title="Generar horarios óptimos para este período"
+            aria-label="Generar horario óptimo"
+            className="max-sm:min-h-[44px] whitespace-nowrap"
+        >
+            <Sparkles size={14} className="mr-1" />
+            <span className="max-sm:hidden">Horario óptimo</span>
+            <span className="sm:hidden">Óptimo</span>
+        </Button>
         <button
           className="planner-pool-toggle-bar schedule-courses-toggle"
           onClick={() => setShowCourses(v => !v)}
@@ -2148,6 +2203,36 @@ export default function ScheduleBuilder({ openHelp }) {
                 </div>
             </Modal>
         )}
+
+        {showOptimizer && (
+            <OptimalScheduleModal
+                isOpen={showOptimizer}
+                onClose={() => setShowOptimizer(false)}
+                bloque={bloqueDePeriodId(currentPeriod)}
+                cursosObjetivo={optimizerInitialCourses}
+                availableCourses={availableOptimizerCourses}
+                carreraIds={optimizerCarreraIds}
+                pensumFile={pensumFile}
+                promedio={optimizerPromedio}
+                simultaneous={simultanea}
+                onApplied={({ periodId, periodLabel }) => {
+                    setShowOptimizer(false);
+                    addToast(`Horario óptimo aplicado en ${periodLabel}.`, 'success', {
+                        duration: 9000,
+                        action: {
+                            label: 'Deshacer',
+                            onClick: () => {
+                                if (restoreScheduleBackup(periodId)) {
+                                    addToast(`Se restauró el horario anterior de ${periodLabel}.`, 'success');
+                                }
+                            },
+                        },
+                    });
+                }}
+            />
+        )}
+
+        <ToastNotification toasts={toasts} removeToast={removeToast} />
         </div>
     );
 }

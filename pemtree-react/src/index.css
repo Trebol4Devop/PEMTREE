@@ -96,6 +96,33 @@ html.dark * {
     scrollbar-color: color-mix(in srgb, var(--primary, #6BA3C8) 40%, transparent) transparent;
 }
 
+/* Scrollbar neutral azul/slate solo para el selector de cursos del optimizador */
+.optimizer-course-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(59, 105, 136, 0.45) transparent;
+}
+
+.optimizer-course-scroll::-webkit-scrollbar-thumb {
+    background: rgba(59, 105, 136, 0.45);
+    border-radius: 4px;
+}
+
+.optimizer-course-scroll::-webkit-scrollbar-thumb:hover {
+    background: rgba(59, 105, 136, 0.75);
+}
+
+html.dark .optimizer-course-scroll {
+    scrollbar-color: rgba(107, 163, 200, 0.45) transparent;
+}
+
+html.dark .optimizer-course-scroll::-webkit-scrollbar-thumb {
+    background: rgba(107, 163, 200, 0.45);
+}
+
+html.dark .optimizer-course-scroll::-webkit-scrollbar-thumb:hover {
+    background: rgba(107, 163, 200, 0.75);
+}
+
 html.dark {
     background-color: #0E1624;
     color: #f1f5f9;
