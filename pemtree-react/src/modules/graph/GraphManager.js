@@ -2,7 +2,22 @@ import { LayoutCalculator } from './LayoutCalculator.js';
 import { NodeRenderer } from './NodeRenderer.js';
 import { EdgeRenderer } from './EdgeRenderer.js';
 import { CriticalPathAnalyzer } from './CriticalPathAnalyzer.js';
-import { SEMESTER_LABEL } from '../../theme/tokens.js';
+
+const ORDINAL_SEMESTERS = [
+    '',
+    'PRIMER',
+    'SEGUNDO',
+    'TERCER',
+    'CUARTO',
+    'QUINTO',
+    'SEXTO',
+    'SÉPTIMO',
+    'OCTAVO',
+    'NOVENO',
+    'DÉCIMO',
+    'UNDÉCIMO',
+    'DUODÉCIMO',
+];
 
 export class GraphManager {
     constructor(cursos, cursoMap) {
@@ -151,36 +166,83 @@ export class GraphManager {
             let maxX = -Infinity;
             let minY = Infinity;
             let maxY = -Infinity;
+            let totalCreditos = 0;
 
             cursos.forEach(curso => {
                 minX = Math.min(minX, curso.x);
                 maxX = Math.max(maxX, curso.x + nodeWidth);
                 minY = Math.min(minY, curso.y);
                 maxY = Math.max(maxY, curso.y + nodeHeight);
+                totalCreditos += Number(curso.creditos) || 0;
             });
 
-            const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-            label.setAttribute('class', 'semester-label');
-            label.textContent = `Semestre ${sem}`;
+            const SVG_NS = 'http://www.w3.org/2000/svg';
+            const headerWidth = isVertical ? 156 : Math.max(nodeWidth, 156);
+            const headerHeight = 48;
+            const headerX = isVertical
+                ? minX - headerWidth - 18
+                : minX + (maxX - minX) / 2 - headerWidth / 2;
+            const headerY = isVertical
+                ? minY + (maxY - minY) / 2 - headerHeight / 2
+                : minY - headerHeight - 14;
 
-            if (isVertical) {
-                const x = Math.max(minX - 16, 10);
-                const y = minY + (maxY - minY) / 2;
-                label.setAttribute('x', x.toString());
-                label.setAttribute('y', y.toString());
-                label.setAttribute('text-anchor', 'end');
-                label.setAttribute('dominant-baseline', 'middle');
-            } else {
-                const x = minX + (maxX - minX) / 2;
-                const y = Math.max(minY - 14, 16);
-                label.setAttribute('x', x.toString());
-                label.setAttribute('y', y.toString());
-                label.setAttribute('text-anchor', 'middle');
-                label.setAttribute('dominant-baseline', 'alphabetic');
-            }
+            const group = document.createElementNS(SVG_NS, 'g');
+            group.setAttribute('class', 'semester-header');
 
-            label.setAttribute('fill', this.temaOscuro ? SEMESTER_LABEL.dark : SEMESTER_LABEL.light);
-            graphGroup.appendChild(label);
+            const cornerSize = 22;
+            const corner = document.createElementNS(SVG_NS, 'polygon');
+            corner.setAttribute('class', 'semester-header-corner');
+            corner.setAttribute(
+                'points',
+                `${headerX},${headerY} ${headerX + cornerSize},${headerY} ${headerX},${headerY + cornerSize}`
+            );
+
+            const numText = document.createElementNS(SVG_NS, 'text');
+            numText.setAttribute('class', 'semester-header-number');
+            numText.setAttribute('x', (headerX + 24).toString());
+            numText.setAttribute('y', (headerY + 37).toString());
+            numText.setAttribute('text-anchor', 'middle');
+            numText.textContent = String(sem);
+
+            const contentX = headerX + (sem >= 10 ? 48 : 44);
+            const ordinal = ORDINAL_SEMESTERS[sem] || `${sem}.º`;
+
+            const line1 = document.createElementNS(SVG_NS, 'text');
+            line1.setAttribute('class', 'semester-label');
+            line1.setAttribute('x', contentX.toString());
+            line1.setAttribute('y', (headerY + 19).toString());
+            line1.setAttribute('text-anchor', 'start');
+            line1.textContent = ordinal;
+
+            const line2 = document.createElementNS(SVG_NS, 'text');
+            line2.setAttribute('class', 'semester-label');
+            line2.setAttribute('x', contentX.toString());
+            line2.setAttribute('y', (headerY + 31).toString());
+            line2.setAttribute('text-anchor', 'start');
+            line2.textContent = 'SEMESTRE';
+
+            const credits = document.createElementNS(SVG_NS, 'text');
+            credits.setAttribute('class', 'semester-sublabel');
+            credits.setAttribute('x', (headerX + headerWidth).toString());
+            credits.setAttribute('y', (headerY + 19).toString());
+            credits.setAttribute('text-anchor', 'end');
+            credits.textContent = `${totalCreditos} cr`;
+
+            const divider = document.createElementNS(SVG_NS, 'rect');
+            divider.setAttribute('class', 'semester-header-divider');
+            divider.setAttribute('x', contentX.toString());
+            divider.setAttribute('y', (headerY + 38).toString());
+            divider.setAttribute('width', Math.max(headerWidth - (contentX - headerX), 40).toString());
+            divider.setAttribute('height', '2');
+            divider.setAttribute('rx', '1');
+
+            group.appendChild(corner);
+            group.appendChild(numText);
+            group.appendChild(line1);
+            group.appendChild(line2);
+            group.appendChild(credits);
+            group.appendChild(divider);
+            graphGroup.appendChild(group);
         });
     }
 

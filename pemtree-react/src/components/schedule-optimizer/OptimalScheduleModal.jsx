@@ -16,6 +16,8 @@ import {
     ThumbsUp,
     Layers,
     Sparkles,
+    Search,
+    X,
 } from 'lucide-react';
 import { Modal, Button, Input, Select, WarningBanner } from '../ui';
 import HelpButton from '../onboarding/HelpButton';
@@ -99,6 +101,7 @@ export default function OptimalScheduleModal({
     onClose,
     bloque,
     cursosObjetivo = [],
+    availableCourses = null,
     carreraIds = [],
     pensumFile = null,
     promedio = 0,
@@ -106,9 +109,48 @@ export default function OptimalScheduleModal({
     onApplied,
 }) {
     const { openTutorialStep, isOnboardingModalOpen } = useOnboarding();
+    const allowCourseSelection = Array.isArray(availableCourses);
 
     // Máquina de estados: 'config' | 'calculating' | 'empty' | 'preview' | 'confirmReplace'
     const [step, setStep] = useState('config');
+
+    // Selección de cursos cuando se abre desde el Armador de Horarios
+    const [selectedCodes, setSelectedCodes] = useState(() => (
+        Array.isArray(cursosObjetivo) ? cursosObjetivo.map(String) : []
+    ));
+    const [courseQuery, setCourseQuery] = useState('');
+
+    const effectiveCursosObjetivo = allowCourseSelection ? selectedCodes : cursosObjetivo;
+
+    const courseNameByCode = useMemo(() => {
+        const map = new Map();
+        if (Array.isArray(availableCourses)) {
+            for (const c of availableCourses) {
+                if (c?.codigo) map.set(String(c.codigo), c.nombre || String(c.codigo));
+            }
+        }
+        return map;
+    }, [availableCourses]);
+
+    const filteredAvailableCourses = useMemo(() => {
+        if (!allowCourseSelection || !availableCourses) return [];
+        const selectedSet = new Set(selectedCodes);
+        const norm = (s) => String(s || '')
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .trim();
+        const terms = norm(courseQuery).split(/\s+/).filter(Boolean);
+        return availableCourses
+            .filter(c => {
+                const code = String(c.codigo);
+                if (selectedSet.has(code)) return false;
+                if (terms.length === 0) return true;
+                const hay = norm(`${code} ${c.nombre || ''}`);
+                return terms.every(t => hay.includes(t));
+            })
+            .slice(0, 40);
+    }, [allowCourseSelection, availableCourses, selectedCodes, courseQuery]);
 
     // Parámetros configurables (preservados al ir/volver entre vistas)
     const [intervalos, setIntervalos] = useState([{ inicio: '07:00', final: '21:00' }]);
@@ -164,13 +206,13 @@ export default function OptimalScheduleModal({
     const reglasPreview = useMemo(() => {
         if (!catalogoReady || !bloque) return null;
         return evaluarReglasAcademicas({
-            cursosObjetivo,
+            cursosObjetivo: effectiveCursosObjetivo,
             pensumFile,
             esVacaciones: bloque.tipo === 'vac',
             promedio: Number(promedioLocal) || 0,
             simultaneous,
         });
-    }, [catalogoReady, bloque, cursosObjetivo, pensumFile, promedioLocal, simultaneous]);
+    }, [catalogoReady, bloque, effectiveCursosObjetivo, pensumFile, promedioLocal, simultaneous]);
 
     const runOptimization = useCallback(async (overrides = {}) => {
         setStep('calculating');
@@ -190,7 +232,7 @@ export default function OptimalScheduleModal({
             const res = generarHorariosOptimos({
                 carreraIds,
                 bloque,
-                cursosObjetivo,
+                cursosObjetivo: effectiveCursosObjetivo,
                 intervalosDeseados: effectiveIntervalos,
                 admitirTraslapesPermitidos: effectiveTraslapes,
                 votosPorSeccion: votosMap,
@@ -215,7 +257,7 @@ export default function OptimalScheduleModal({
         }, 30);
     }, [
         intervalos, admitirTraslapes, seccionesFijadas, seccionesExcluidas,
-        tiposOmitidosPorCurso, carreraIds, bloque, cursosObjetivo, topK,
+        tiposOmitidosPorCurso, carreraIds, bloque, effectiveCursosObjetivo, topK,
         pensumFile, promedioLocal, simultaneous, digitoCarne,
         excluirRestringidas, modalidades,
     ]);
@@ -327,6 +369,7 @@ export default function OptimalScheduleModal({
             headerActions={headerActions}
             size={modalSize}
             borderless
+            contentClassName="optimizer-course-scroll"
             footer={
                 step === 'config' ? (
                     <>
@@ -336,7 +379,7 @@ export default function OptimalScheduleModal({
                         <Button
                             variant="primary"
                             onClick={() => runOptimization()}
-                            disabled={cursosObjetivo.length === 0}
+                            disabled={effectiveCursosObjetivo.length === 0}
                             className="max-sm:min-h-[44px]"
                         >
                             <Sparkles size={16} className="mr-1.5" />
@@ -390,7 +433,7 @@ export default function OptimalScheduleModal({
                         {periodoResuelto.cicloId ? ` · ${periodoResuelto.cicloId.replace('ciclo-', '')}` : ''}
                     </span>
                     <span className="text-xs text-[#5E6C84] dark:text-slate-300">
-                        {cursosObjetivo.length} {cursosObjetivo.length === 1 ? 'curso' : 'cursos'}
+                        {effectiveCursosObjetivo.length} {effectiveCursosObjetivo.length === 1 ? 'curso' : 'cursos'}
                         {!esVacaciones && reglasPreview
                             ? ` · ${reglasPreview.totalCreditos} / ${reglasPreview.maxCreditos} cr`
                             : ''}
@@ -408,6 +451,88 @@ export default function OptimalScheduleModal({
                 {/* PASO: CONFIGURACIÓN */}
                 {step === 'config' && (
                     <div className="space-y-4">
+                        {/* Selector de cursos (cuando se abre desde el Armador de Horarios) */}
+                        {allowCourseSelection && (
+                            <div className="space-y-2 p-3 rounded-xl bg-[#F4F5F7] dark:bg-[#232F3E] border border-[#DFE1E6] dark:border-[#3E4C5E]">
+                                <div className="flex items-center justify-between gap-2">
+                                    <label className="font-bold text-xs sm:text-sm text-[#172B4D] dark:text-slate-200">
+                                        Cursos a programar
+                                    </label>
+                                    {selectedCodes.length > 0 && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setSelectedCodes([])}
+                                            className="text-xs font-semibold text-[#5E6C84] hover:text-[#BF2600] dark:text-slate-400 dark:hover:text-[#FF6369] transition-colors"
+                                        >
+                                            Limpiar
+                                        </button>
+                                    )}
+                                </div>
+
+                                {selectedCodes.length > 0 ? (
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {selectedCodes.map(code => (
+                                            <span
+                                                key={code}
+                                                className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-full text-xs font-semibold bg-white dark:bg-[#1C2636] text-[#172B4D] dark:text-slate-100 border border-[#DFE1E6] dark:border-[#3E4C5E]"
+                                            >
+                                                <span className="text-[#3B6988] dark:text-[#6BA3C8] font-bold">{code}</span>
+                                                <span className="max-w-[180px] truncate">{courseNameByCode.get(code) || code}</span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setSelectedCodes(prev => prev.filter(c => c !== code))}
+                                                    aria-label={`Quitar ${code}`}
+                                                    className="p-0.5 rounded-full hover:bg-[#DFE1E6] dark:hover:bg-[#3E4C5E] text-[#5E6C84] dark:text-slate-300"
+                                                >
+                                                    <X size={12} />
+                                                </button>
+                                            </span>
+                                        ))}
+                                    </div>
+                                ) : (
+                                    <p className="text-xs text-[#5E6C84] dark:text-slate-400">
+                                        Agrega al menos un curso para generar horarios óptimos.
+                                    </p>
+                                )}
+
+                                <div className="relative">
+                                    <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#5E6C84] dark:text-slate-400 pointer-events-none" />
+                                    <input
+                                        type="text"
+                                        value={courseQuery}
+                                        onChange={e => setCourseQuery(e.target.value)}
+                                        placeholder="Buscar curso por código o nombre para agregar..."
+                                        className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg bg-white dark:bg-[#1C2636] text-[#172B4D] dark:text-slate-100 border border-[#DFE1E6] dark:border-[#3E4C5E] focus:outline-none focus:ring-2 focus:ring-[#3B6988]/30 dark:focus:ring-[#6BA3C8]/30"
+                                    />
+                                </div>
+
+                                {filteredAvailableCourses.length > 0 ? (
+                                    <div className="max-h-32 overflow-y-auto optimizer-course-scroll rounded-lg border border-[#DFE1E6] dark:border-[#3E4C5E] bg-white dark:bg-[#1C2636] divide-y divide-[#DFE1E6]/60 dark:divide-[#3E4C5E]/60">
+                                        {filteredAvailableCourses.map(c => (
+                                            <button
+                                                key={c.codigo}
+                                                type="button"
+                                                onClick={() => setSelectedCodes(prev => [...prev, String(c.codigo)])}
+                                                className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 text-left text-xs hover:bg-[#E6EFF5]/60 dark:hover:bg-[#1A2B38]/60 transition-colors"
+                                            >
+                                                <span className="truncate text-[#172B4D] dark:text-slate-100">
+                                                    <strong className="text-[#3B6988] dark:text-[#6BA3C8] mr-1.5">{c.codigo}</strong>
+                                                    {c.nombre}
+                                                </span>
+                                                <Plus size={13} className="shrink-0 text-[#3B6988] dark:text-[#6BA3C8]" />
+                                            </button>
+                                        ))}
+                                    </div>
+                                ) : (
+                                    <p className="text-[11px] text-[#5E6C84] dark:text-slate-400">
+                                        {availableCourses.length === 0
+                                            ? 'No hay cursos disponibles cargados para este período.'
+                                            : 'No hay más cursos que coincidan con la búsqueda.'}
+                                    </p>
+                                )}
+                            </div>
+                        )}
+
                         {/* Franjas horarias */}
                         <div className="space-y-2">
                             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -753,7 +878,7 @@ export default function OptimalScheduleModal({
                                 {showCandidates ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
                             </button>
                             {showCandidates && (
-                                <div className="p-3 space-y-2.5 max-h-64 overflow-y-auto bg-[#FAFBFC] dark:bg-[#141D2B]">
+                                <div className="p-3 space-y-2.5 max-h-64 overflow-y-auto optimizer-course-scroll bg-[#FAFBFC] dark:bg-[#141D2B]">
                                     {Object.values(result.candidatosPorVariable || {}).map(v => (
                                         <div key={v.id} className="p-2.5 rounded-xl bg-[#F4F5F7] dark:bg-[#0E1624] text-xs space-y-1.5">
                                             <div className="flex items-center justify-between gap-2">

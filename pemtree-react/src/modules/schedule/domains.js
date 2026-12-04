@@ -28,6 +28,23 @@ const PERIOD_ID_A_LABEL = {
     vacaciones2: 'Vacaciones 2',
 };
 
+const PERIOD_ID_A_BLOQUE = {
+    semestre1: { tipo: 'sem', numero: 1 },
+    semestre2: { tipo: 'sem', numero: 2 },
+    vacaciones1: { tipo: 'vac', numero: 1 },
+    vacaciones2: { tipo: 'vac', numero: 2 },
+};
+
+/**
+ * Convierte un periodId ('semestre1' | 'semestre2' | 'vacaciones1' | 'vacaciones2')
+ * en el objeto bloque esperado por el optimizador.
+ * @param {string} periodId
+ * @returns {{ tipo: 'sem'|'vac', numero: number }}
+ */
+export function bloqueDePeriodId(periodId) {
+    return PERIOD_ID_A_BLOQUE[periodId] || { tipo: 'sem', numero: 1 };
+}
+
 const PRIOR_NEUTRAL_C = 60;
 const CONFIDENCE_MASS_M = 5;
 
