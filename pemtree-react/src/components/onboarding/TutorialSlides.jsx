@@ -35,7 +35,7 @@ export default function TutorialSlides({ screenKey, isDarkMode, onFinish, onOpen
         {screen.descripcionCorta}
       </p>
 
-      <div className={`rounded-2xl p-4 sm:p-5 border transition-colors ${isDarkMode ? 'bg-[#1C2636] border-[#3E4C5E]' : 'bg-[#F4F5F7] border-[#DFE1E6]'}`}>
+      <div className={`rounded-2xl p-4 sm:p-5 transition-colors ${isDarkMode ? 'bg-[#1C2636]' : 'bg-[#F4F5F7]'}`}>
         <div className="flex items-start gap-3 sm:gap-4">
           <div className={`w-10 h-10 sm:w-12 sm:h-12 rounded-2xl flex-shrink-0 flex items-center justify-center ${isDarkMode ? 'bg-[#1A2B38] text-[#6BA3C8]' : 'bg-[#E6EFF5] text-[#3B6988]'}`}>
             <Icono size={18} className="sm:hidden" />

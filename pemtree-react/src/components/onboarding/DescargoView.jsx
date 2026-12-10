@@ -12,7 +12,7 @@ export default function DescargoView({ isDarkMode }) {
         </div>
       </WarningBanner>
 
-      <div className={`rounded-2xl p-4 border border-[#DFE1E6] dark:border-[#3E4C5E] ${isDarkMode ? 'bg-[#1C2636]' : 'bg-[#F4F5F7]'}`}>
+      <div className={`rounded-2xl p-4 ${isDarkMode ? 'bg-[#1C2636]' : 'bg-[#F4F5F7]'}`}>
         <h4 className={`font-bold text-sm mb-2.5 ${isDarkMode ? 'text-white' : 'text-[#172B4D]'}`}>Lo que debes saber:</h4>
         <ul className="space-y-2">
           {DISCLAIMER.points.map((point, i) => (
@@ -24,7 +24,7 @@ export default function DescargoView({ isDarkMode }) {
         </ul>
       </div>
 
-      <div className={`rounded-2xl p-4 border border-[#DFE1E6] dark:border-[#3E4C5E] ${isDarkMode ? 'bg-[#1C2636]' : 'bg-[#F4F5F7]'}`}>
+      <div className={`rounded-2xl p-4 ${isDarkMode ? 'bg-[#1C2636]' : 'bg-[#F4F5F7]'}`}>
         <h4 className={`font-bold text-sm mb-2.5 ${isDarkMode ? 'text-white' : 'text-[#172B4D]'}`}>Enlaces oficiales:</h4>
         <div className="space-y-2">
           {DISCLAIMER.links.map((link, i) => (

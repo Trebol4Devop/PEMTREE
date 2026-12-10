@@ -8,7 +8,8 @@ export default function Modal({
   icon: Icon,
   headerActions = null,
   zIndexClass = 'z-50',
-  borderless = false,
+  borderless = true,
+  centeredTitle = false,
   children,
   footer,
   size = 'md',
@@ -47,8 +48,8 @@ export default function Modal({
       <div
         className={`relative w-full bg-white dark:bg-[#1C2636] ${borderless ? 'border-0' : 'border border-[#DFE1E6] dark:border-[#3E4C5E]'} rounded-2xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden z-10 ${sizes[size]} ${className}`}
       >
-        <div className={`flex items-center justify-between px-5 py-4 ${borderless ? 'border-0' : 'border-b border-[#DFE1E6] dark:border-[#3E4C5E]'} shrink-0`}>
-          <div className="flex items-center gap-2.5">
+        <div className={`${centeredTitle ? 'relative flex items-center justify-center px-6 sm:px-8' : 'flex items-center justify-between px-5'} py-4 ${borderless ? 'border-0' : 'border-b border-[#DFE1E6] dark:border-[#3E4C5E]'} shrink-0`}>
+          <div className={`flex items-center gap-2.5 ${centeredTitle ? 'text-center' : ''}`}>
             {Icon && (
               <div className="w-8 h-8 rounded-xl bg-[#E6EFF5] dark:bg-[#1A2B38] text-[#3B6988] dark:text-[#6BA3C8] flex items-center justify-center">
                 <Icon size={18} />
@@ -60,7 +61,7 @@ export default function Modal({
               </h2>
             )}
           </div>
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className={`flex items-center gap-1.5 shrink-0 ${centeredTitle ? 'absolute right-5 sm:right-6 top-4' : ''}`}>
             {headerActions}
             <button
               onClick={onClose}

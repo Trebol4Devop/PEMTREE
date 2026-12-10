@@ -35,7 +35,7 @@ export default function HelpModal({ screenKey, isDarkMode, onClose }) {
       zIndexClass="z-[60]"
       className="max-w-[720px]"
     >
-      <div className={`flex border-b -mx-5 -mt-5 mb-4 ${isDarkMode ? 'border-[#3E4C5E]' : 'border-[#DFE1E6]'}`}>
+      <div className="flex -mx-5 -mt-5 mb-4">
         {TABS.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -43,9 +43,9 @@ export default function HelpModal({ screenKey, isDarkMode, onClose }) {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`flex-1 flex items-center justify-center gap-1.5 max-sm:gap-1 px-2 py-3 text-sm max-sm:text-xs font-semibold transition border-b-2 border-t-0 border-x-0 bg-transparent cursor-pointer ${isActive
-                ? 'border-[#3B6988] text-[#3B6988] dark:border-[#6BA3C8] dark:text-[#6BA3C8]'
-                : (isDarkMode ? 'border-transparent text-slate-400 hover:text-slate-200' : 'border-transparent text-[#5E6C84] hover:text-[#172B4D]')
+              className={`flex-1 flex items-center justify-center gap-1.5 max-sm:gap-1 px-2 py-3 text-sm max-sm:text-xs font-semibold transition border-0 cursor-pointer ${isActive
+                ? 'bg-[#E6EFF5] text-[#3B6988] dark:bg-[#1A2B38] dark:text-[#6BA3C8]'
+                : (isDarkMode ? 'bg-transparent text-slate-400 hover:text-slate-200' : 'bg-transparent text-[#5E6C84] hover:text-[#172B4D]')
               }`}
             >
               <Icon size={14} className="max-sm:hidden flex-shrink-0" />

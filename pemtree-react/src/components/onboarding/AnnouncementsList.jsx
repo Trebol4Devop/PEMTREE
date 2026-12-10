@@ -13,7 +13,7 @@ export default function AnnouncementsList({ isDarkMode }) {
       {ANUNCIOS.map((anuncio) => (
         <div
           key={anuncio.id}
-          className={`rounded-2xl p-4 border border-[#DFE1E6] dark:border-[#3E4C5E] ${isDarkMode ? 'bg-[#1C2636]' : 'bg-[#F4F5F7]'}`}
+          className={`rounded-2xl p-4 ${isDarkMode ? 'bg-[#1C2636]' : 'bg-[#F4F5F7]'}`}
         >
           <div className="flex items-start justify-between gap-3 mb-1.5">
             <h3 className={`font-bold text-sm sm:text-base leading-tight ${isDarkMode ? 'text-white' : 'text-[#172B4D]'}`}>
