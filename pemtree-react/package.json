@@ -23,6 +23,7 @@
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",
     "lucide-react": "^1.83.0",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-helmet-async": "^3.2.0",

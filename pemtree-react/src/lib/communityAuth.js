@@ -38,66 +38,75 @@ export const initiateCommunityLogin = (returnTo = window.location.pathname + win
     window.location.href = authorizeUrl.toString();
 };
 
+let pendingCallbackPromise = null;
+
 /**
  * Procesa el callback que proviene de la web comunitaria.
  * Extrae y valida el state anti-CSRF, procesa los tokens de sesión de Supabase y limpia la URL.
+ * Deduplica llamadas simultáneas (p. ej. React.StrictMode en desarrollo).
  */
-export const handleCommunityAuthCallback = async () => {
-    if (!isSupabaseConfigured || !supabase) {
-        throw new Error('Supabase no está configurado en esta instancia.');
-    }
+export const handleCommunityAuthCallback = () => {
+    if (pendingCallbackPromise) return pendingCallbackPromise;
 
-    // Extraer parámetros desde URL (soporta hash fragment # y search params ?)
-    const hash = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : '';
-    const hashParams = new URLSearchParams(hash);
-    const searchParams = new URLSearchParams(window.location.search);
+    pendingCallbackPromise = (async () => {
+        if (!isSupabaseConfigured || !supabase) {
+            throw new Error('Supabase no está configurado en esta instancia.');
+        }
 
-    const state = hashParams.get('state') || searchParams.get('state');
-    const code = searchParams.get('code') || hashParams.get('code');
-    const accessToken = hashParams.get('access_token') || searchParams.get('access_token');
-    const refreshToken = hashParams.get('refresh_token') || searchParams.get('refresh_token');
-    const errorDescription = hashParams.get('error_description') || searchParams.get('error_description');
+        // Extraer parámetros desde URL (soporta hash fragment # y search params ?)
+        const hash = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : '';
+        const hashParams = new URLSearchParams(hash);
+        const searchParams = new URLSearchParams(window.location.search);
 
-    // 1. Verificar si la comunidad reportó un error o canceló el consentimiento
-    if (errorDescription) {
-        throw new Error(decodeURIComponent(errorDescription));
-    }
+        const state = hashParams.get('state') || searchParams.get('state');
+        const code = searchParams.get('code') || hashParams.get('code');
+        const accessToken = hashParams.get('access_token') || searchParams.get('access_token');
+        const refreshToken = hashParams.get('refresh_token') || searchParams.get('refresh_token');
+        const errorDescription = hashParams.get('error_description') || searchParams.get('error_description');
 
-    // 2. Validar State Anti-CSRF si venía presente
-    const savedState = sessionStorage.getItem('pemtree_auth_state');
-    if (savedState) {
+        // 1. Validar siempre el state anti-CSRF antes de procesar la respuesta
+        const savedState = sessionStorage.getItem('pemtree_auth_state');
         sessionStorage.removeItem('pemtree_auth_state');
-        if (state !== savedState) {
+        if (!savedState || !state || state !== savedState) {
             throw new Error('Validación de seguridad fallida (State mismatch). Por favor intenta de nuevo.');
         }
-    }
 
-    let session;
+        // 2. Verificar si la comunidad reportó un error o canceló el consentimiento
+        if (errorDescription) {
+            throw new Error(decodeURIComponent(errorDescription));
+        }
 
-    // 3. Caso A: Recibió ?code= (flujo PKCE de Supabase)
-    if (code) {
-        const { data, error } = await supabase.auth.exchangeCodeForSession(code);
-        if (error) throw error;
-        session = data.session;
-    } 
-    // Caso B: Recibió access_token y refresh_token directamente
-    else if (accessToken && refreshToken) {
-        const { data, error } = await supabase.auth.setSession({
-            access_token: accessToken,
-            refresh_token: refreshToken
-        });
-        if (error) throw error;
-        session = data.session;
-    } else {
-        throw new Error('No se recibieron credenciales de autorización válidas.');
-    }
+        let session;
 
-    // 5. Recuperar ruta de retorno y limpiar
-    const returnTo = sessionStorage.getItem('pemtree_auth_return_to') || '/';
-    sessionStorage.removeItem('pemtree_auth_return_to');
+        // 3. Caso A: Recibió ?code= (flujo PKCE de Supabase)
+        if (code) {
+            const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+            if (error) throw error;
+            session = data.session;
+        }
+        // Caso B: Recibió access_token y refresh_token directamente
+        else if (accessToken && refreshToken) {
+            const { data, error } = await supabase.auth.setSession({
+                access_token: accessToken,
+                refresh_token: refreshToken
+            });
+            if (error) throw error;
+            session = data.session;
+        } else {
+            throw new Error('No se recibieron credenciales de autorización válidas.');
+        }
 
-    // Limpiar hash y parámetros sensibles del historial del navegador
-    window.history.replaceState({}, document.title, window.location.pathname);
+        // 5. Recuperar ruta de retorno y limpiar
+        const returnTo = sessionStorage.getItem('pemtree_auth_return_to') || '/';
+        sessionStorage.removeItem('pemtree_auth_return_to');
 
-    return { session, returnTo };
+        // Limpiar hash y parámetros sensibles del historial del navegador
+        window.history.replaceState({}, document.title, window.location.pathname);
+
+        return { session, returnTo };
+    })().finally(() => {
+        pendingCallbackPromise = null;
+    });
+
+    return pendingCallbackPromise;
 };

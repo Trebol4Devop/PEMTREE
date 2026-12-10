@@ -1,10 +1,17 @@
 import { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Search, Compass, Layers, RotateCcw, CheckCircle2, Lock, Unlock, EyeOff } from 'lucide-react';
+import { Search, Compass, Layers, RotateCcw, CheckCircle2, Lock, Unlock, EyeOff, Pencil } from 'lucide-react';
 import Seo from '../components/seo/Seo';
 import Planner from '../components/Planner';
 import ScheduleBuilder from '../components/ScheduleBuilder';
 import { cursos, cursoMap, initializeCursos, loadPensum, STARTUP_LOADED_PENSUM } from '../modules/data/cursos';
+import {
+    CERTIFICADO_UPDATED_EVENT,
+    cargarCertificado,
+    getCertificadoCodigosSet,
+    getCertificadoMapaPorCodigo,
+    normalizarCodigoCurso
+} from '../modules/data/certificado';
 import { GraphManager } from '../modules/graph/GraphManager';
 import { getNodeDimensions } from '../modules/graph/dimensions';
 import { PanZoomManager } from '../modules/ui/PanZoomManager';
@@ -40,6 +47,21 @@ export default function Visualizer() {
         return !localStorage.getItem('pemtree_rutacritica_visto');
     });
     const [hidePathLines, setHidePathLines] = useState(false);
+    const [editMode, setEditMode] = useState(false);
+    const editModeRef = useRef(false);
+
+    const handleToggleEditMode = async () => {
+        const newValue = !editMode;
+        setEditMode(newValue);
+        editModeRef.current = newValue;
+        const gm = graphManagerRef.current;
+        if (gm) {
+            gm.setEditMode(newValue);
+            if (!newValue && hasCertificado) {
+                await sincronizarCertificadoEnGrafo(certificado);
+            }
+        }
+    };
 
     const handleToggleHideLines = () => {
         const gm = graphManagerRef.current;
@@ -60,6 +82,8 @@ export default function Visualizer() {
     const [searchFocused, setSearchFocused] = useState(false);
     const [dropdownStyle, setDropdownStyle] = useState({});
     const [creditosAprobados, setCreditosAprobados] = useState(0);
+    const [certificado, setCertificado] = useState(() => cargarCertificado());
+    const hasCertificado = getCertificadoCodigosSet(certificado).size > 0;
     const [searchParams] = useSearchParams();
     const viewParam = searchParams.get('view');
     const hasSharePlan = searchParams.has('sharePlan') || searchParams.has('plan') || window.location.hash.includes('sharePlan=') || window.location.hash.includes('plan=');
@@ -188,13 +212,29 @@ export default function Visualizer() {
                 svg.appendChild(graphGroup);
 
                 storageManager.cargarProgreso(cursos, cursoMap);
-                actualizarCreditos();
+
+                const certActual = cargarCertificado();
+                setCertificado(certActual);
+                const certSet = getCertificadoCodigosSet(certActual);
 
                 const gm = new GraphManager(cursos, cursoMap);
                 gm.storageManager = storageManager;
+                gm.canEditCurso = () => (certSet.size === 0 ? true : editModeRef.current);
+                gm.persistEdits = certSet.size === 0;
                 gm.tooltipManager = new TooltipManager();
                 tooltipManagerRef.current = gm.tooltipManager;
                 gm.onCreditsChange = actualizarCreditos;
+
+                if (certSet.size > 0) {
+                    cursos.forEach(c => {
+                        if (certSet.has(normalizarCodigoCurso(c.codigo))) {
+                            c.completado = true;
+                            c.cursando = false;
+                        }
+                    });
+                    storageManager.actualizarDisponibilidad(cursos, cursoMap);
+                }
+                actualizarCreditos();
                 
                 gm.currentLayout = 'horizontal';
                 
@@ -203,6 +243,7 @@ export default function Visualizer() {
                     setIdiomaEquivalencia(true);
                 }
                 gm.idiomaEquivalencia = savedIdiomaEq;
+                gm.setEditMode(editModeRef.current);
                 
                 if (typeof gm.setTemaOscuro === 'function') gm.temaOscuro = isDarkMode;
                 else gm.temaOscuro = isDarkMode;
@@ -234,14 +275,67 @@ export default function Visualizer() {
         return () => { isMounted = false; };
     }, [isDarkMode]);
 
-    const handleLimpiar = () => {
+    const sincronizarCertificadoEnGrafo = async (certObj) => {
+        const gm = graphManagerRef.current;
+        if (!gm || !gm.storageManager) return;
+        const certSet = getCertificadoCodigosSet(certObj);
+        gm.canEditCurso = () => (certSet.size === 0 ? true : editModeRef.current);
+        gm.persistEdits = certSet.size === 0;
+
+        cursos.forEach(c => {
+            c.completado = false;
+            c.cursando = false;
+        });
+        gm.storageManager.cargarProgreso(cursos, cursoMap);
+
+        if (certSet.size > 0) {
+            cursos.forEach(c => {
+                if (certSet.has(normalizarCodigoCurso(c.codigo))) {
+                    c.completado = true;
+                    c.cursando = false;
+                }
+            });
+            gm.storageManager.actualizarDisponibilidad(cursos, cursoMap);
+        }
+
+        actualizarCreditos();
+        gm.needsFullRebuild = true;
+        await gm.dibujarGrafo();
+        if (selectedCourse) {
+            const updated = cursoMap.get(selectedCourse.id);
+            if (updated) setSelectedCourse({ ...updated });
+        }
+    };
+
+    useEffect(() => {
+        const onCertUpdated = (e) => {
+            const nextCert = e.detail ?? cargarCertificado();
+            setCertificado(nextCert);
+            sincronizarCertificadoEnGrafo(nextCert);
+        };
+        window.addEventListener(CERTIFICADO_UPDATED_EVENT, onCertUpdated);
+        return () => window.removeEventListener(CERTIFICADO_UPDATED_EVENT, onCertUpdated);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    const handleLimpiar = async () => {
         const gm = graphManagerRef.current;
         if (!gm) return;
         gm.desseleccionarNodo();
         if (gm.storageManager) {
-            gm.storageManager.limpiarProgreso(gm.cursos);
+            if (hasCertificado) {
+                if (!editMode) return;
+                gm.cursos.forEach(c => {
+                    c.completado = false;
+                    c.cursando = false;
+                });
+                gm.storageManager.actualizarDisponibilidad(gm.cursos, cursoMap);
+            } else {
+                gm.storageManager.limpiarProgreso(gm.cursos);
+            }
             actualizarCreditos();
-            gm.dibujarGrafo();
+            gm.needsFullRebuild = true;
+            await gm.dibujarGrafo();
         }
         setSelectedCourse(null);
     };
@@ -334,10 +428,13 @@ export default function Visualizer() {
     const handleCycleEstado = async (cursoId) => {
         const gm = graphManagerRef.current;
         if (!gm || !gm.storageManager) return;
+        if (hasCertificado && !editMode) {
+            return;
+        }
 
         await gm.storageManager.cycleEstado(cursoId, gm, {
             mostrar: () => {}
-        });
+        }, { persist: !hasCertificado });
 
         actualizarCreditos();
         const updatedCourse = cursoMap.get(cursoId);
@@ -486,7 +583,7 @@ export default function Visualizer() {
             <Seo pensum={currentPensum} pathname="/visualizador" />
             <div className={`flex-1 flex flex-col w-full h-full bg-[#FAFBFC] dark:bg-[#0E1624] text-[#172B4D] dark:text-slate-100 font-sans transition-colors duration-300 ${activeView === 'graph' ? 'overflow-hidden' : ''}`}>
             
-            <div className={`flex flex-row flex-wrap lg:flex-nowrap items-center justify-between p-3 max-sm:p-2 sm:p-2.5 border-b border-[#DFE1E6] dark:border-[#3E4C5E] bg-white dark:bg-[#1C2636] shadow-sm z-20 shrink-0 gap-2 sm:gap-2.5 lg:gap-3 select-none overflow-x-auto transition-colors duration-300 ${activeView === 'planner' || activeView === 'schedule' ? 'hidden' : ''}`}>
+            <div className={`flex flex-row flex-wrap lg:flex-nowrap items-center justify-between p-3 max-sm:p-2 sm:p-2.5 bg-white dark:bg-[#1C2636] shadow-sm z-20 shrink-0 gap-2 sm:gap-2.5 lg:gap-3 select-none overflow-x-auto transition-colors duration-300 ${activeView === 'planner' || activeView === 'schedule' ? 'hidden' : ''}`}>
                 
                 {/* Graph-only buttons */}
                 <div className="order-1 flex flex-wrap items-center gap-1 sm:gap-1.5 lg:gap-2 bg-transparent p-1.5 sm:p-2 max-sm:p-0.5 rounded-lg shrink-0">
@@ -527,6 +624,26 @@ export default function Visualizer() {
                     <button onClick={handleToggleOptativos} className={`flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 max-sm:py-1 text-[0.65rem] sm:text-[0.75rem] lg:text-xs font-bold rounded-md transition border-0 bg-transparent cursor-pointer whitespace-nowrap ${showOptional ? (isDarkMode ? 'text-[#6BA3C8]' : 'text-[#3B6988]') : 'text-current hover:opacity-80'} ${activeView === 'planner' || activeView === 'schedule' ? 'hidden' : ''}`}>
                         <Layers size={12} className="max-sm:hidden" /> <Layers size={10} className="sm:hidden" /> <span className="max-sm:hidden">Optativos</span><span className="sm:hidden">Opt</span>
                     </button>
+
+                    <button
+                        type="button"
+                        role="switch"
+                        aria-checked={editMode}
+                        aria-label="Modo edición"
+                        onClick={handleToggleEditMode}
+                        title={editMode ? 'Desactivar modo edición (1 clic cambia el estado del curso)' : 'Activar modo edición (1 clic cambia el estado del curso)'}
+                        className={`flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 max-sm:py-1 text-[0.65rem] sm:text-[0.75rem] lg:text-xs font-bold rounded-md transition border-0 bg-transparent cursor-pointer whitespace-nowrap ${editMode ? (isDarkMode ? 'text-[#6BA3C8]' : 'text-[#3B6988]') : 'text-current hover:opacity-80'} ${activeView === 'planner' || activeView === 'schedule' ? 'hidden' : ''}`}
+                    >
+                        <Pencil size={13} className="max-sm:hidden" />
+                        <Pencil size={11} className="sm:hidden" />
+                        <span
+                            className={`relative inline-flex items-center w-7 h-4 sm:w-8 sm:h-[18px] rounded-full transition-colors shrink-0 ${editMode ? 'bg-[#3B6988] dark:bg-[#6BA3C8]' : 'bg-[#DFE1E6] dark:bg-[#3E4C5E]'}`}
+                        >
+                            <span
+                                className={`inline-block w-3 h-3 sm:w-3.5 sm:h-3.5 bg-white rounded-full shadow-sm transition-transform ${editMode ? 'translate-x-3.5 sm:translate-x-[15px]' : 'translate-x-0.5'}`}
+                            />
+                        </span>
+                    </button>
                 </div>
 
                 {/* Selectors y búsqueda */}
@@ -560,23 +677,25 @@ export default function Visualizer() {
                         <span className="text-[0.65rem] sm:text-xs lg:text-xs font-extrabold text-[#3B6988] dark:text-[#6BA3C8]">{creditosAprobados}</span>
                     </div>
 
-                    <button onClick={handleLimpiar} className="flex items-center justify-center gap-1 px-2 sm:px-3 py-1.5 max-sm:py-1 rounded bg-transparent text-[#C45D5D] dark:text-[#E88B8B] hover:opacity-80 transition border-0 cursor-pointer text-[0.65rem] sm:text-xs lg:text-xs font-bold whitespace-nowrap" title="Limpiar Selección">
-                        <RotateCcw size={12} className="max-sm:hidden" /> <RotateCcw size={11} className="sm:hidden" />
-                        <span className="max-sm:hidden">Reiniciar</span><span className="sm:hidden">Reset</span>
-                    </button>
+                    {(!hasCertificado || editMode) && (
+                        <button onClick={handleLimpiar} className="flex items-center justify-center gap-1 px-2 sm:px-3 py-1.5 max-sm:py-1 rounded bg-transparent text-[#C45D5D] dark:text-[#E88B8B] hover:opacity-80 transition border-0 cursor-pointer text-[0.65rem] sm:text-xs lg:text-xs font-bold whitespace-nowrap" title="Limpiar Selección">
+                            <RotateCcw size={12} className="max-sm:hidden" /> <RotateCcw size={11} className="sm:hidden" />
+                            <span className="max-sm:hidden">Reiniciar</span><span className="sm:hidden">Reset</span>
+                        </button>
+                    )}
                 </div>
             </div>
 
             {activeView === 'graph' && searchFocused && (searchTerm.trim().length === 0 || searchResults.length > 0 || searchTerm.trim().length > 1) && (
-                <div style={dropdownStyle} className="shadow-lg rounded-md overflow-hidden bg-white dark:bg-[#1C2636] border border-[#DFE1E6] dark:border-[#3E4C5E]">
+                <div style={dropdownStyle} className="shadow-lg rounded-md overflow-hidden bg-white dark:bg-[#1C2636]">
                     {searchTerm.trim().length === 0 && searchResults.length === 0 ? (
                         <>
-                            <div className="px-[10px] py-[5px] text-[0.6rem] uppercase tracking-wider text-[#5E6C84] dark:text-slate-400 border-b border-[#F4F5F7] dark:border-[#3E4C5E]">Sugerencias</div>
+                            <div className="px-[10px] py-[5px] text-[0.6rem] uppercase tracking-wider text-[#5E6C84] dark:text-slate-400">Sugerencias</div>
                             {cursos.slice(0, 6).map(curso => (
                                 <button
                                     key={curso.id}
                                     onClick={() => handleSelectSearch(curso)}
-                                    className="w-full text-left px-[10px] py-[8px] text-[0.75rem] sm:text-[0.85rem] transition-colors border-b border-[#F4F5F7] dark:border-[#3E4C5E] last:border-0 text-[#172B4D] dark:text-slate-200 bg-white dark:bg-[#1C2636] hover:bg-[#E6EFF5] dark:hover:bg-[#1A2B38] hover:text-[#3B6988] dark:hover:text-[#6BA3C8] cursor-pointer"
+                                    className="w-full text-left px-[10px] py-[8px] text-[0.75rem] sm:text-[0.85rem] transition-colors border-0 text-[#172B4D] dark:text-slate-200 bg-white dark:bg-[#1C2636] hover:bg-[#E6EFF5] dark:hover:bg-[#1A2B38] hover:text-[#3B6988] dark:hover:text-[#6BA3C8] cursor-pointer"
                                 >
                                     <span className="font-bold mr-[5px] text-[0.65rem] sm:text-xs">{curso.codigo}</span>
                                     <span className="text-[0.65rem] sm:text-xs">{curso.nombre}</span>
@@ -588,7 +707,7 @@ export default function Visualizer() {
                             <button
                                 key={curso.id}
                                 onClick={() => handleSelectSearch(curso)}
-                                className="w-full text-left px-[10px] py-[8px] text-[0.75rem] sm:text-[0.85rem] transition-colors border-b border-[#F4F5F7] dark:border-[#3E4C5E] last:border-0 text-[#172B4D] dark:text-slate-200 bg-white dark:bg-[#1C2636] hover:bg-[#E6EFF5] dark:hover:bg-[#1A2B38] hover:text-[#3B6988] dark:hover:text-[#6BA3C8] cursor-pointer"
+                                className="w-full text-left px-[10px] py-[8px] text-[0.75rem] sm:text-[0.85rem] transition-colors border-0 text-[#172B4D] dark:text-slate-200 bg-white dark:bg-[#1C2636] hover:bg-[#E6EFF5] dark:hover:bg-[#1A2B38] hover:text-[#3B6988] dark:hover:text-[#6BA3C8] cursor-pointer"
                             >
                                 <span className="font-bold mr-[5px] text-[0.65rem] sm:text-xs">{curso.codigo}</span>
                                 <span className="text-[0.65rem] sm:text-xs">{curso.nombre}</span>
@@ -611,7 +730,7 @@ export default function Visualizer() {
             ) : null}
 
 {showCriticalPath && rutasData.length > 0 && activeView !== 'planner' && activeView !== 'schedule' && (
-                <div className={`flex flex-wrap items-center justify-center gap-1.5 sm:gap-3 px-2 sm:px-3 py-1.5 sm:py-2 border-b text-[0.6rem] sm:text-xs font-medium transition-colors duration-300 ${isDarkMode ? 'bg-[#1C2636] border-[#3E4C5E] text-slate-300' : 'bg-white border-[#DFE1E6] text-[#172B4D]'}`}>
+                <div className={`flex flex-wrap items-center justify-center gap-1.5 sm:gap-3 px-2 sm:px-3 py-1.5 sm:py-2 text-[0.6rem] sm:text-xs font-medium transition-colors duration-300 ${isDarkMode ? 'bg-[#1C2636] text-slate-300' : 'bg-white text-[#172B4D]'}`}>
                     {(() => {
                         const ruta = rutasData.find(r => r.id === activePathId) || rutasData[0];
                         if (!ruta) return null;
@@ -666,7 +785,7 @@ export default function Visualizer() {
             {showRutaCriticaInfo && showCriticalPath && (
                 <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4" onClick={() => { setShowRutaCriticaInfo(false); localStorage.setItem('pemtree_rutacritica_visto', 'true'); }}>
                     <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
-                    <div className={`relative max-w-md w-full rounded-xl shadow-2xl p-5 sm:p-6 border transition-colors duration-300 ${isDarkMode ? 'bg-[#1C2636] border-[#3E4C5E] text-slate-100' : 'bg-white border-[#DFE1E6] text-[#172B4D]'}`} onClick={e => e.stopPropagation()}>
+                    <div className={`relative max-w-md w-full rounded-xl shadow-2xl p-5 sm:p-6 transition-colors duration-300 ${isDarkMode ? 'bg-[#1C2636] text-slate-100' : 'bg-white text-[#172B4D]'}`} onClick={e => e.stopPropagation()}>
                         <button onClick={() => { setShowRutaCriticaInfo(false); localStorage.setItem('pemtree_rutacritica_visto', 'true'); }} className={`absolute top-3 right-3 border-0 bg-transparent text-[1.1rem] cursor-pointer w-7 h-7 rounded-full flex items-center justify-center p-0 transition-all hover:opacity-80 ${isDarkMode ? 'text-slate-400 hover:text-white' : 'text-[#5E6C84] hover:text-[#172B4D]'}`}>
                             ×
                         </button>
@@ -690,7 +809,7 @@ export default function Visualizer() {
                                     <li>Los cursos de <strong>Idioma Técnico</strong> son recomendados pero no obligatorios; si tienes equivalencia, marca la casilla "Eq. Idioma".</li>
                                 </ul>
                             </div>
-                            <div className={`rounded-lg p-3 border-l-4 ${isDarkMode ? 'bg-yellow-900/20 border-yellow-500 text-yellow-200' : 'bg-yellow-50 border-yellow-400 text-yellow-800'}`}>
+                            <div className={`rounded-lg p-3 ${isDarkMode ? 'bg-yellow-900/20 text-yellow-200' : 'bg-yellow-50 text-yellow-800'}`}>
                                 <p className="font-bold"> Advertencia</p>
                                 <p className="text-[0.75rem] sm:text-xs mt-0.5">Esta función es <strong>únicamente ilustrativa</strong>. no garantiza la planificación exacta de tu carrera.</p>
                             </div>
@@ -703,7 +822,7 @@ export default function Visualizer() {
             )}
 
             {selectedCourse && activeView === 'graph' && (
-                <div className={`absolute top-[80px] right-[20px] w-[340px] max-md:top-auto max-md:bottom-0 max-md:left-0 max-md:right-0 max-md:w-full max-md:rounded-b-none max-md:rounded-t-[15px] backdrop-blur-md rounded-[12px] shadow-xl p-[20px] z-[950] border fade-in max-md:p-[16px] max-md:pb-[calc(66px+env(safe-area-inset-bottom))] select-none transition-colors duration-300 ${isDarkMode ? 'bg-[#1C2636]/95 border-[#3E4C5E] text-slate-100' : 'bg-white/95 border-[#DFE1E6] text-[#172B4D]'}`}>
+                <div className={`absolute top-[80px] right-[20px] w-[340px] max-md:top-auto max-md:bottom-0 max-md:left-0 max-md:right-0 max-md:w-full max-md:rounded-b-none max-md:rounded-t-[15px] backdrop-blur-md rounded-[12px] shadow-xl p-[20px] z-[950] fade-in max-md:p-[16px] max-md:pb-[calc(66px+env(safe-area-inset-bottom))] select-none transition-colors duration-300 ${isDarkMode ? 'bg-[#1C2636]/95 text-slate-100' : 'bg-white/95 text-[#172B4D]'}`}>
                     <button onClick={handleCerrarInfo} className={`absolute top-[12px] right-[12px] border-0 bg-transparent text-[1rem] cursor-pointer w-[28px] h-[28px] rounded flex items-center justify-center p-0 transition-all hover:opacity-80 ${isDarkMode ? 'text-slate-400 hover:text-white' : 'text-[#5E6C84] hover:text-[#172B4D]'}`}>
                         ×
                     </button>
@@ -727,28 +846,44 @@ export default function Visualizer() {
                         {selectedCourse.nombre}
                     </div>
 
-                    <div className={`flex justify-between mb-[15px] text-[0.85rem] font-medium p-[10px] rounded-[6px] border transition-colors duration-300 ${isDarkMode ? 'bg-[#0E1624] border-[#3E4C5E] text-slate-300' : 'bg-[#FAFBFC] border-[#DFE1E6] text-[#5E6C84]'}`}>
+                    <div className={`flex justify-between mb-[15px] text-[0.85rem] font-medium p-[10px] rounded-[6px] transition-colors duration-300 ${isDarkMode ? 'bg-[#0E1624] text-slate-300' : 'bg-[#FAFBFC] text-[#5E6C84]'}`}>
                         <span><strong>Créditos:</strong> {selectedCourse.creditos}</span>
                         <span><strong>Semestre:</strong> {selectedCourse.semestre}</span>
                     </div>
                     
-                    <button 
-                        onClick={() => handleCycleEstado(selectedCourse.id)}
-                        className={`w-full p-[10px] mt-[5px] rounded-[6px] font-bold cursor-pointer transition-all flex items-center justify-center gap-[8px] border-0 bg-transparent hover:opacity-80
-                        ${selectedCourse.completado 
-                            ? 'text-[#4A7C6A] dark:text-[#6BA892]' 
-                            : selectedCourse.cursando
-                            ? 'text-[#6BA3C8]'
-                            : (isDarkMode ? 'text-[#6BA3C8]' : 'text-[#3B6988]')}`}
-                    >
-                        {selectedCourse.completado ? (
-                            <><CheckCircle2 size={16} /> Completado</>
-                        ) : selectedCourse.cursando ? (
-                            <>● Cursando</>
-                        ) : (
-                            <><Lock size={16} className={selectedCourse.disponible ? 'hidden' : 'block'} /><Unlock size={16} className={selectedCourse.disponible ? 'block' : 'hidden'} /> Marcar Aprobado</>
-                        )}
-                    </button>
+                    {(() => {
+                        const certCurso = certificado
+                            ? getCertificadoMapaPorCodigo(certificado).get(normalizarCodigoCurso(selectedCourse.codigo))
+                            : null;
+                        return (
+                            <>
+                                {certCurso && (
+                                    <p className="mt-[5px] text-[0.78rem] text-[#5E6C84] dark:text-slate-300">
+                                        Aprobado en <strong>{certCurso.periodoLabel}</strong> · Nota: <strong>{certCurso.nota}</strong>
+                                    </p>
+                                )}
+                                {(!hasCertificado || editMode) && (
+                                    <button 
+                                        onClick={() => handleCycleEstado(selectedCourse.id)}
+                                        className={`w-full p-[10px] mt-[5px] rounded-[6px] font-bold cursor-pointer transition-all flex items-center justify-center gap-[8px] border-0 bg-transparent hover:opacity-80
+                                        ${selectedCourse.completado 
+                                            ? 'text-[#4A7C6A] dark:text-[#6BA892]' 
+                                            : selectedCourse.cursando
+                                            ? 'text-[#6BA3C8]'
+                                            : (isDarkMode ? 'text-[#6BA3C8]' : 'text-[#3B6988]')}`}
+                                    >
+                                        {selectedCourse.completado ? (
+                                            <><CheckCircle2 size={16} /> Completado</>
+                                        ) : selectedCourse.cursando ? (
+                                            <>● Cursando</>
+                                        ) : (
+                                            <><Lock size={16} className={selectedCourse.disponible ? 'hidden' : 'block'} /><Unlock size={16} className={selectedCourse.disponible ? 'block' : 'hidden'} /> Marcar Aprobado</>
+                                        )}
+                                    </button>
+                                )}
+                            </>
+                        );
+                    })()}
 
                     <div className="mt-[20px]">
                         <strong className={`text-[0.80rem] uppercase tracking-wider ${isDarkMode ? 'text-slate-400' : 'text-[#5E6C84]'}`}>Prerrequisitos:</strong>

@@ -10,7 +10,13 @@ import {
     formatearHorario,
         formatearDuracion
 } from '../modules/data/scraper';
-import { getPensumKey } from '../modules/data/cursos';
+import { cursos, getPensumKey } from '../modules/data/cursos';
+import {
+    CERTIFICADO_UPDATED_EVENT,
+    cargarCertificado,
+    getCertificadoCodigosSet,
+    normalizarCodigoCurso
+} from '../modules/data/certificado';
 import { getScheduleBackup, restoreScheduleBackup, SCHEDULE_UPDATED_EVENT } from '../modules/schedule/storage';
 import { bloqueDePeriodId } from '../modules/schedule';
 import OptimalScheduleModal from './schedule-optimizer/OptimalScheduleModal';
@@ -60,6 +66,24 @@ function getScheduleStorageKey(period) {
     const pensum = getPensumKey() || 'default';
     return `pemtree_schedule_${pensum}_${period}`;
 }
+
+function getScheduleConfirmedKey(period) {
+    const pensum = getPensumKey() || 'default';
+    return `pemtree_schedule_confirmed_${pensum}_${period}`;
+}
+
+function loadConfirmedApproved(period) {
+    try {
+        const raw = localStorage.getItem(getScheduleConfirmedKey(period));
+        if (!raw) return {};
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch {
+        return {};
+    }
+}
+
+const SHOW_APPROVED_KEY = 'pemtree_schedule_show_approved';
 
 function migrateOldKeys() {
     const pensum = getPensumKey() || 'default';
@@ -130,7 +154,66 @@ export default function ScheduleBuilder({ openHelp }) {
     const [showCourses, setShowCourses] = useState(false);
     const [highlightedCourse, setHighlightedCourse] = useState(null);
     const [backupVersion, setBackupVersion] = useState(0);
+    const [certificado, setCertificado] = useState(() => cargarCertificado());
+    const [pensumVersion, setPensumVersion] = useState(0);
+    const [confirmedApprovedCourses, setConfirmedApprovedCourses] = useState(() => {
+        const initialPeriod = localStorage.getItem('pemtree_schedule_period') || 'semestre1';
+        return loadConfirmedApproved(initialPeriod);
+    });
+    const [pendingApprovedModal, setPendingApprovedModal] = useState(null);
+    const [showApprovedCourses, setShowApprovedCourses] = useState(() => {
+        try {
+            return localStorage.getItem(SHOW_APPROVED_KEY) === 'true';
+        } catch {
+            return false;
+        }
+    });
+
+    useEffect(() => {
+        const onCertUpdated = (e) => setCertificado(e.detail ?? cargarCertificado());
+        window.addEventListener(CERTIFICADO_UPDATED_EVENT, onCertUpdated);
+        return () => window.removeEventListener(CERTIFICADO_UPDATED_EVENT, onCertUpdated);
+    }, []);
+
+    const certificadoCodigosSet = useMemo(() => getCertificadoCodigosSet(certificado), [certificado]);
+
+    const cursosGanadosCodigosSet = useMemo(() => {
+        const set = new Set(certificadoCodigosSet);
+        for (const c of cursos) {
+            if (c.completado) {
+                const norm = normalizarCodigoCurso(c.codigo);
+                if (norm) set.add(norm);
+            }
+        }
+        return set;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [certificadoCodigosSet, pensumVersion]);
+
     const { toasts, addToast, removeToast } = useToast();
+
+    const handleApprovedCourseAction = (curso, yaAprobado, action) => {
+        if (!yaAprobado || confirmedApprovedCourses[curso.codigo]) {
+            action();
+            return;
+        }
+        setPendingApprovedModal({ curso, onConfirm: action });
+    };
+
+    const handleConfirmApprovedCourse = () => {
+        if (!pendingApprovedModal) return;
+        const { curso, onConfirm } = pendingApprovedModal;
+        setConfirmedApprovedCourses(prev => {
+            const next = { ...prev, [curso.codigo]: true };
+            try {
+                localStorage.setItem(getScheduleConfirmedKey(sectionsPeriodRef.current), JSON.stringify(next));
+            } catch {
+                // ignore
+            }
+            return next;
+        });
+        setPendingApprovedModal(null);
+        onConfirm?.();
+    };
     const clickTimeoutRef = useRef(null);
     const highlightTimeoutRef = useRef(null);
     const [exportSettings, setExportSettings] = useState({
@@ -157,7 +240,10 @@ export default function ScheduleBuilder({ openHelp }) {
     useEffect(() => {
         function handlePensumReady() {
             setSelectedSections(parseSavedSections(localStorage.getItem(getScheduleStorageKey(sectionsPeriodRef.current))));
+            setConfirmedApprovedCourses(loadConfirmedApproved(sectionsPeriodRef.current));
+            setCertificado(cargarCertificado());
             setPensumFile(getPensumKey() || '');
+            setPensumVersion(v => v + 1);
         }
         window.addEventListener('pemtree-pensum-ready', handlePensumReady);
         return () => window.removeEventListener('pemtree-pensum-ready', handlePensumReady);
@@ -260,12 +346,13 @@ export default function ScheduleBuilder({ openHelp }) {
             if (carreraInfo && !carreraInfo.codes.has(code)) {
                 if (!(segundaCarreraInfo && segundaCarreraInfo.codes.has(code))) continue;
             }
+            if (cursosGanadosCodigosSet.has(normalizarCodigoCurso(code))) continue;
             if (!seen.has(code)) {
                 seen.set(code, { codigo: code, nombre: h.nombre || code });
             }
         }
         return Array.from(seen.values()).sort((a, b) => a.codigo.localeCompare(b.codigo));
-    }, [horarios, carreraInfo, segundaCarreraInfo]);
+    }, [horarios, carreraInfo, segundaCarreraInfo, cursosGanadosCodigosSet]);
 
     const optimizerInitialCourses = useMemo(() => {
         return Object.keys(selectedSections).filter(k => selectedSections[k]?.length > 0);
@@ -304,6 +391,7 @@ export default function ScheduleBuilder({ openHelp }) {
             // point, so the user can't have made a selection to lose.
             const saved = parseSavedSections(localStorage.getItem(getScheduleStorageKey(periodId)));
             setSelectedSections(saved);
+            setConfirmedApprovedCourses(loadConfirmedApproved(periodId));
             sectionsPeriodRef.current = periodId;
         } catch {
             setError('No pudimos cargar los horarios disponibles en este momento. Por favor, intenta de nuevo más tarde.');
@@ -312,7 +400,7 @@ export default function ScheduleBuilder({ openHelp }) {
         setLoading(false);
     }
 
-    const filteredCourses = useMemo(() => {
+    const { filteredCourses, approvedCoursesCount } = useMemo(() => {
         const normalize = (s) => {
             if (!s) return '';
             return s.toString()
@@ -322,10 +410,21 @@ export default function ScheduleBuilder({ openHelp }) {
                 .trim();
         };
         const searchWords = normalize(courseSearch).split(/\s+/).filter(Boolean);
+        const isSearching = searchWords.length > 0;
         const grouped = {};
+        const approvedCodesSet = new Set();
         for (const h of horarios) {
             if (carreraInfo && !carreraInfo.codes.has(String(h.codigo))) {
                 if (!(segundaCarreraInfo && segundaCarreraInfo.codes.has(String(h.codigo)))) continue;
+            }
+            const isApproved = cursosGanadosCodigosSet.has(normalizarCodigoCurso(h.codigo));
+            const matchModalidad = modalidadFilter === 'todas' || h.modalidad === modalidadFilter;
+            if (!matchModalidad) continue;
+            if (isApproved) {
+                approvedCodesSet.add(h.codigo);
+            }
+            if (!showApprovedCourses && isApproved && !(selectedSections[h.codigo]?.length > 0)) {
+                continue;
             }
             const haystackWords = normalize([
                 h.codigo,
@@ -339,26 +438,29 @@ export default function ScheduleBuilder({ openHelp }) {
                 h.modalidad,
                 h.dias ? h.dias.join(' ') : '',
             ].filter(Boolean).join(' ')).split(/\s+/).filter(Boolean);
-            const matchSearch = !searchWords.length || searchWords.every(sw =>
+            const matchSearch = !isSearching || searchWords.every(sw =>
                 haystackWords.some(hw => hw.includes(sw))
             );
-            const matchModalidad = modalidadFilter === 'todas' || h.modalidad === modalidadFilter;
-            if (!matchSearch || !matchModalidad) continue;
+            if (!matchSearch) continue;
             if (!grouped[h.codigo]) {
                 grouped[h.codigo] = { codigo: h.codigo, nombre: h.nombre, secciones: [] };
             }
             grouped[h.codigo].secciones.push(h);
         }
-        return Object.values(grouped).sort((a, b) => {
+        const sorted = Object.values(grouped).sort((a, b) => {
             const aPin = pinnedCourses[a.codigo] ? 1 : 0;
             const bPin = pinnedCourses[b.codigo] ? 1 : 0;
             if (aPin !== bPin) return bPin - aPin;
             const aSel = selectedSections[a.codigo]?.length ? 1 : 0;
             const bSel = selectedSections[b.codigo]?.length ? 1 : 0;
             if (aSel !== bSel) return bSel - aSel;
+            const aApr = cursosGanadosCodigosSet.has(normalizarCodigoCurso(a.codigo)) ? 1 : 0;
+            const bApr = cursosGanadosCodigosSet.has(normalizarCodigoCurso(b.codigo)) ? 1 : 0;
+            if (aApr !== bApr) return aApr - bApr;
             return a.codigo.localeCompare(b.codigo);
         });
-    }, [horarios, courseSearch, modalidadFilter, pinnedCourses, selectedSections, carreraInfo, segundaCarreraInfo]);
+        return { filteredCourses: sorted, approvedCoursesCount: approvedCodesSet.size };
+    }, [horarios, courseSearch, modalidadFilter, pinnedCourses, selectedSections, carreraInfo, segundaCarreraInfo, cursosGanadosCodigosSet, showApprovedCourses]);
 
     const allSelected = useMemo(() => {
         return Object.values(selectedSections).flat();
@@ -622,7 +724,9 @@ export default function ScheduleBuilder({ openHelp }) {
     function handleResetSchedule() {
         const key = getScheduleStorageKey(sectionsPeriodRef.current);
         localStorage.removeItem(key);
+        localStorage.removeItem(getScheduleConfirmedKey(sectionsPeriodRef.current));
         setSelectedSections({});
+        setConfirmedApprovedCourses({});
         setShowResetConfirm(false);
     }
 
@@ -1782,8 +1886,8 @@ export default function ScheduleBuilder({ openHelp }) {
                 onClose={dismissWarning}
                 className="mb-3"
             >
-                <strong>Espacio estudiantil independiente no oficial.</strong>
-                <span> Este sitio es un proyecto comunitario independiente y no es una página oficial de la Facultad de Ingeniería ni de la Universidad de San Carlos de Guatemala. Los horarios y planes reflejados aquí son de referencia pública y podrían diferir del portal oficial. Verifica siempre en <a href="https://portal.ingenieria.usac.edu.gt" target="_blank" rel="noopener noreferrer">portal.ingenieria.usac.edu.gt</a>.</span>
+                <strong>Espacio estudiantil no oficial.</strong>
+                <span> Información de referencia pública; verifica siempre en <a href="https://portal.ingenieria.usac.edu.gt" target="_blank" rel="noopener noreferrer">portal.ingenieria.usac.edu.gt</a>.</span>
             </WarningBanner>
         )}
         <div className="schedule-toolbar bg-white dark:bg-[#1C2636] text-[#172B4D] dark:text-slate-100 transition-colors duration-300">
@@ -1991,36 +2095,46 @@ export default function ScheduleBuilder({ openHelp }) {
                     onChange={e => setCourseSearch(e.target.value)}
                 />
             </div>
-            {filteredCourses.map(curso => (
+            {filteredCourses.map(curso => {
+                const yaAprobado = cursosGanadosCodigosSet.has(normalizarCodigoCurso(curso.codigo));
+                const showOpacity = yaAprobado && !confirmedApprovedCourses[curso.codigo];
+                return (
                 <div
                     key={curso.codigo}
                     id={`schedule-course-${curso.codigo}`}
-                    className={`schedule-course-item ${highlightedCourse === curso.codigo ? 'schedule-course-item-highlighted' : ''}`}
+                    className={`schedule-course-item ${highlightedCourse === curso.codigo ? 'schedule-course-item-highlighted' : ''} ${showOpacity ? 'opacity-50' : ''}`}
+                    title={showOpacity ? 'Curso ya aprobado (clic para usar con advertencia)' : undefined}
                 >
                 <div
                 className="schedule-course-header"
-                onClick={() => !pinnedCourses[curso.codigo] && toggleCourseExpand(curso.codigo)}
+                onClick={() => !pinnedCourses[curso.codigo] && handleApprovedCourseAction(curso, yaAprobado, () => toggleCourseExpand(curso.codigo))}
                 >
                 <div className="schedule-course-color" style={{ backgroundColor: getCursoColor(curso.codigo, PALETAS[exportSettings.paletteName] || PALETAS.Default) }}></div>
                 <div className="schedule-course-info">
                 <span className="schedule-course-code">{curso.codigo}</span>
                 <span className="schedule-course-name">{curso.nombre}</span>
                 </div>
-                <button
-                  className={`schedule-pin-btn ${pinnedCourses[curso.codigo] ? 'active' : ''}`}
-                  onClick={e => { e.stopPropagation(); togglePinCourse(curso.codigo); }}
-                  title={pinnedCourses[curso.codigo] ? 'Desfijar curso' : 'Fijar curso para cambiar sección'}
-                >
-                  <Pin size={11} />
-                </button>
-                <ChevronRight
-                size={14}
-                style={{
-                    transform: expandedCourses[curso.codigo] ? 'rotate(90deg)' : 'none',
-                                           transition: 'transform 0.15s'
-                }}
-                onClick={e => { e.stopPropagation(); toggleCourseExpand(curso.codigo); }}
-                />
+                    <button
+                      className={`schedule-pin-btn ${pinnedCourses[curso.codigo] ? 'active' : ''}`}
+                      onClick={e => {
+                          e.stopPropagation();
+                          handleApprovedCourseAction(curso, yaAprobado, () => togglePinCourse(curso.codigo));
+                      }}
+                      title={pinnedCourses[curso.codigo] ? 'Desfijar curso' : 'Fijar curso para cambiar sección'}
+                    >
+                      <Pin size={11} />
+                    </button>
+                    <ChevronRight
+                    size={14}
+                    style={{
+                        transform: expandedCourses[curso.codigo] ? 'rotate(90deg)' : 'none',
+                                               transition: 'transform 0.15s'
+                    }}
+                    onClick={e => {
+                        e.stopPropagation();
+                        handleApprovedCourseAction(curso, yaAprobado, () => toggleCourseExpand(curso.codigo));
+                    }}
+                    />
                 </div>
 
                 {expandedCourses[curso.codigo] && (
@@ -2118,12 +2232,32 @@ export default function ScheduleBuilder({ openHelp }) {
                     </div>
                 )}
                 </div>
-            ))}
+                );
+            })}
 
             {filteredCourses.length === 0 && (
                 <div className="schedule-empty">
                 <span>No hay cursos que coincidan</span>
                 </div>
+            )}
+            {approvedCoursesCount > 0 && (
+                <button
+                    type="button"
+                    onClick={() => setShowApprovedCourses(prev => {
+                        const next = !prev;
+                        try {
+                            localStorage.setItem(SHOW_APPROVED_KEY, next ? 'true' : 'false');
+                        } catch {
+                            // ignore
+                        }
+                        return next;
+                    })}
+                    className="w-full mt-2 py-2 px-3 rounded-lg border border-dashed border-[#DFE1E6] dark:border-[#3E4C5E] bg-transparent text-[#5E6C84] dark:text-slate-300 hover:text-[#3B6988] dark:hover:text-[#6BA3C8] hover:border-[#3B6988]/50 dark:hover:border-[#6BA3C8]/50 text-xs font-semibold cursor-pointer transition-colors"
+                >
+                    {showApprovedCourses
+                        ? `Ocultar cursos aprobados (${approvedCoursesCount})`
+                        : `Mostrar cursos aprobados (${approvedCoursesCount})`}
+                </button>
             )}
             </div>
 
@@ -2184,7 +2318,7 @@ export default function ScheduleBuilder({ openHelp }) {
                     <p className="text-xs sm:text-sm text-[#5E6C84] dark:text-slate-300 leading-relaxed">
                         ¿Estás seguro de que deseas eliminar todas las materias seleccionadas de tu horario para <strong>{PERIODS.find(p => p.id === currentPeriod)?.label || currentPeriod}</strong>?
                     </p>
-                    <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#DFE1E6] dark:border-[#3E4C5E]">
+                    <div className="flex items-center justify-end gap-2 pt-2">
                         <Button
                             variant="secondary"
                             size="sm"
@@ -2230,6 +2364,42 @@ export default function ScheduleBuilder({ openHelp }) {
                     });
                 }}
             />
+        )}
+
+        {pendingApprovedModal && (
+            <Modal
+                isOpen={true}
+                onClose={() => setPendingApprovedModal(null)}
+                title="Curso ya aprobado"
+                icon={AlertTriangle}
+                size="sm"
+            >
+                <div className="space-y-4">
+                    <p className="text-xs sm:text-sm text-[#5E6C84] dark:text-slate-300 leading-relaxed">
+                        Ya aprobaste o llevaste el curso{' '}
+                        <strong className="text-[#172B4D] dark:text-white">
+                            {pendingApprovedModal.curso.codigo} · {pendingApprovedModal.curso.nombre}
+                        </strong>
+                        . ¿Deseas usarlo de todas formas en tu horario?
+                    </p>
+                    <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-1">
+                        <Button
+                            variant="secondary"
+                            onClick={() => setPendingApprovedModal(null)}
+                            className="text-xs"
+                        >
+                            Cancelar
+                        </Button>
+                        <Button
+                            variant="primary"
+                            onClick={handleConfirmApprovedCourse}
+                            className="text-xs"
+                        >
+                            Usar de todas formas
+                        </Button>
+                    </div>
+                </div>
+            </Modal>
         )}
 
         <ToastNotification toasts={toasts} removeToast={removeToast} />

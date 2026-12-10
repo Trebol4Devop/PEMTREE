@@ -43,12 +43,15 @@ export class StorageManager {
         this.actualizarContadorCreditos(cursos);
     }
 
-    marcarPrerequisitosComoCompletados(curso, cursoMap) {
+    marcarPrerequisitosComoCompletados(curso, cursoMap, canEditCurso = null) {
         curso.prerequisitos.forEach(prereqId => {
             const prereq = cursoMap.get(prereqId);
             if (prereq && !prereq.completado) {
-                prereq.completado = true;
-                this.marcarPrerequisitosComoCompletados(prereq, cursoMap);
+                if (typeof canEditCurso !== 'function' || canEditCurso(prereq)) {
+                    prereq.completado = true;
+                    prereq.cursando = false;
+                }
+                this.marcarPrerequisitosComoCompletados(prereq, cursoMap, canEditCurso);
             }
         });
     }
@@ -88,13 +91,13 @@ export class StorageManager {
         }
     }
 
-    async cycleEstado(cursoId, graphManager, infoCardManager) {
+    async cycleEstado(cursoId, graphManager, infoCardManager, { persist = true } = {}) {
         const curso = graphManager.cursoMap.get(cursoId);
         if (!curso) return;
 
         if (!curso.completado && !curso.cursando) {
             curso.completado = true;
-            this.marcarPrerequisitosComoCompletados(curso, graphManager.cursoMap);
+            this.marcarPrerequisitosComoCompletados(curso, graphManager.cursoMap, graphManager.canEditCurso);
         } else if (curso.completado) {
             curso.completado = false;
             curso.cursando = true;
@@ -102,7 +105,9 @@ export class StorageManager {
             curso.cursando = false;
         }
 
-        this.guardarProgreso(graphManager.cursos);
+        if (persist) {
+            this.guardarProgreso(graphManager.cursos);
+        }
         this.actualizarDisponibilidad(graphManager.cursos, graphManager.cursoMap);
         graphManager.needsFullRebuild = true;
         await graphManager.dibujarGrafo();

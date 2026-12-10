@@ -2,7 +2,7 @@ import { NORMATIVO_RULES } from '../../onboarding/normativo';
 
 function RuleCard({ rule, isDarkMode }) {
   return (
-    <div className={`rounded-2xl p-4 border border-[#DFE1E6] dark:border-[#3E4C5E] ${isDarkMode ? 'bg-[#1C2636]' : 'bg-[#F4F5F7]'}`}>
+    <div className={`rounded-2xl p-4 ${isDarkMode ? 'bg-[#1C2636]' : 'bg-[#F4F5F7]'}`}>
       <div className="flex items-center gap-2 mb-2">
         <span className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold flex-shrink-0 bg-[#3B6988] dark:bg-[#6BA3C8] text-white dark:text-[#0E1624]">{rule.icon}</span>
         <h3 className={`font-bold text-sm leading-tight ${isDarkMode ? 'text-white' : 'text-[#172B4D]'}`}>{rule.title}</h3>
@@ -24,7 +24,7 @@ function RuleCard({ rule, isDarkMode }) {
             </thead>
             <tbody>
               {rule.table.map((row, ri) => (
-                <tr key={ri} className={`border-t ${isDarkMode ? 'border-[#3E4C5E]' : 'border-[#DFE1E6]'}`}>
+                <tr key={ri}>
                   {Object.entries(row).map(([, val], ci) => (
                     <td key={ci} className={`px-2.5 py-1.5 ${ci > 0 ? 'font-medium' : ''}`}>{val}</td>
                   ))}

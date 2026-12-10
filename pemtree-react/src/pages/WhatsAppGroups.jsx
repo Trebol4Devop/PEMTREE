@@ -264,7 +264,7 @@ export default function WhatsAppGroups() {
 
     const handleLogout = async () => {
         if (supabase) {
-            await supabase.auth.signOut();
+            await supabase.auth.signOut({ scope: 'local' });
             setUser(null);
             setUpvotedGroupIds(new Set());
             setReportedGroupIds(new Set());

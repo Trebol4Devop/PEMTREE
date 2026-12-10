@@ -94,7 +94,7 @@ export default function Notifications() {
     }, []);
 
     const handleLogout = useCallback(async () => {
-        if (supabase) await supabase.auth.signOut();
+        if (supabase) await supabase.auth.signOut({ scope: 'local' });
     }, []);
 
     const handleOpenNotification = useCallback((n) => {

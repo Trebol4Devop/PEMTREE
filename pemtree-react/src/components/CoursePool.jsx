@@ -3,12 +3,14 @@ import { Search } from 'lucide-react';
 import { TextUtils } from '../modules/utils/TextUtils';
 import CourseChip from './CourseChip';
 
-export default function CoursePool({ cursos, plannedIds, mergedMap, lineName }) {
+export default function CoursePool({ cursos, plannedIds, mergedMap, lineName, lockCompleted = false }) {
     const [search, setSearch] = useState('');
 
     const available = useMemo(() => {
-        return cursos.filter(c => !plannedIds.has(c.id));
-    }, [cursos, plannedIds]);
+        const list = cursos.filter(c => !plannedIds.has(c.id));
+        if (!lockCompleted) return list;
+        return list.sort((a, b) => (a.completado ? 1 : 0) - (b.completado ? 1 : 0));
+    }, [cursos, plannedIds, lockCompleted]);
 
     const filtered = useMemo(() => {
         if (!search.trim()) return available;
@@ -42,11 +44,18 @@ export default function CoursePool({ cursos, plannedIds, mergedMap, lineName }) 
                 return { curso, score };
             })
             .filter(Boolean)
-            .sort((a, b) => b.score - a.score)
+            .sort((a, b) => {
+                if (lockCompleted) {
+                    const aApr = a.curso.completado ? 1 : 0;
+                    const bApr = b.curso.completado ? 1 : 0;
+                    if (aApr !== bApr) return aApr - bApr;
+                }
+                return b.score - a.score;
+            })
             .map(item => item.curso);
 
         return scored;
-    }, [available, search]);
+    }, [available, search, lockCompleted]);
 
     return (
         <div className="planner-pool">
@@ -73,9 +82,18 @@ export default function CoursePool({ cursos, plannedIds, mergedMap, lineName }) 
                 />
             </div>
             <div className="planner-pool-list">
-                {filtered.map(curso => (
-                    <CourseChip key={curso.id} curso={curso} mergedMap={mergedMap} />
-                ))}
+                {filtered.map(curso => {
+                    const isLocked = lockCompleted && Boolean(curso.completado);
+                    return (
+                        <CourseChip
+                            key={curso.id}
+                            curso={curso}
+                            mergedMap={mergedMap}
+                            readOnly={isLocked}
+                            className={isLocked ? 'opacity-50 pointer-events-none select-none' : ''}
+                        />
+                    );
+                })}
                 {filtered.length === 0 && (
                     <div className="planner-pool-empty">
                         {available.length === 0 ? 'Todos planificados' : 'Sin resultados'}

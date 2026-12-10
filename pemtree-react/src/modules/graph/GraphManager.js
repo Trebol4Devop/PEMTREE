@@ -32,6 +32,8 @@ export class GraphManager {
         this.temaOscuro = false;
         this.idiomaEquivalencia = false;
         this.activePathIndex = 0;
+        this.editMode = false;
+        this.persistEdits = true;
 
         // Tracking de elementos DOM para mutación selectiva
         this.nodeElements = new Map();
@@ -177,8 +179,8 @@ export class GraphManager {
             });
 
             const SVG_NS = 'http://www.w3.org/2000/svg';
-            const headerWidth = isVertical ? 156 : Math.max(nodeWidth, 156);
-            const headerHeight = 48;
+            const headerWidth = isVertical ? 176 : Math.max(nodeWidth, 176);
+            const headerHeight = 58;
             const headerX = isVertical
                 ? minX - headerWidth - 18
                 : minX + (maxX - minX) / 2 - headerWidth / 2;
@@ -189,49 +191,53 @@ export class GraphManager {
             const group = document.createElementNS(SVG_NS, 'g');
             group.setAttribute('class', 'semester-header');
 
-            const cornerSize = 22;
-            const corner = document.createElementNS(SVG_NS, 'polygon');
+            const cornerSize = 30;
+            const cornerRadius = 6;
+            const corner = document.createElementNS(SVG_NS, 'path');
             corner.setAttribute('class', 'semester-header-corner');
             corner.setAttribute(
-                'points',
-                `${headerX},${headerY} ${headerX + cornerSize},${headerY} ${headerX},${headerY + cornerSize}`
+                'd',
+                `M ${headerX} ${headerY + cornerRadius} ` +
+                `A ${cornerRadius} ${cornerRadius} 0 0 1 ${headerX + cornerRadius} ${headerY} ` +
+                `L ${headerX + cornerSize} ${headerY} ` +
+                `L ${headerX} ${headerY + cornerSize} Z`
             );
 
             const numText = document.createElementNS(SVG_NS, 'text');
             numText.setAttribute('class', 'semester-header-number');
-            numText.setAttribute('x', (headerX + 24).toString());
-            numText.setAttribute('y', (headerY + 37).toString());
+            numText.setAttribute('x', (headerX + (sem >= 10 ? 34 : 28)).toString());
+            numText.setAttribute('y', (headerY + 50).toString());
             numText.setAttribute('text-anchor', 'middle');
             numText.textContent = String(sem);
 
-            const contentX = headerX + (sem >= 10 ? 48 : 44);
+            const contentX = headerX + (sem >= 10 ? 66 : 52);
             const ordinal = ORDINAL_SEMESTERS[sem] || `${sem}.º`;
 
             const line1 = document.createElementNS(SVG_NS, 'text');
             line1.setAttribute('class', 'semester-label');
             line1.setAttribute('x', contentX.toString());
-            line1.setAttribute('y', (headerY + 19).toString());
+            line1.setAttribute('y', (headerY + 23).toString());
             line1.setAttribute('text-anchor', 'start');
             line1.textContent = ordinal;
 
             const line2 = document.createElementNS(SVG_NS, 'text');
             line2.setAttribute('class', 'semester-label');
             line2.setAttribute('x', contentX.toString());
-            line2.setAttribute('y', (headerY + 31).toString());
+            line2.setAttribute('y', (headerY + 36).toString());
             line2.setAttribute('text-anchor', 'start');
             line2.textContent = 'SEMESTRE';
 
             const credits = document.createElementNS(SVG_NS, 'text');
             credits.setAttribute('class', 'semester-sublabel');
             credits.setAttribute('x', (headerX + headerWidth).toString());
-            credits.setAttribute('y', (headerY + 19).toString());
+            credits.setAttribute('y', (headerY + 23).toString());
             credits.setAttribute('text-anchor', 'end');
             credits.textContent = `${totalCreditos} cr`;
 
             const divider = document.createElementNS(SVG_NS, 'rect');
             divider.setAttribute('class', 'semester-header-divider');
             divider.setAttribute('x', contentX.toString());
-            divider.setAttribute('y', (headerY + 38).toString());
+            divider.setAttribute('y', (headerY + 46).toString());
             divider.setAttribute('width', Math.max(headerWidth - (contentX - headerX), 40).toString());
             divider.setAttribute('height', '2');
             divider.setAttribute('rx', '1');
@@ -330,6 +336,9 @@ export class GraphManager {
     }
 
     onNodeClick(curso) {
+        if (this.editMode) {
+            return this._cycleCursoEstado(curso);
+        }
         return this.seleccionarNodo(curso);
     }
 
@@ -348,8 +357,15 @@ export class GraphManager {
     }
 
     async onNodeDoubleClick(curso) {
+        return this._cycleCursoEstado(curso);
+    }
+
+    async _cycleCursoEstado(curso) {
+        if (typeof this.canEditCurso === 'function' && !this.canEditCurso(curso)) return;
         if (this.storageManager) {
-            await this.storageManager.cycleEstado(curso.id, this, this.infoCardManager);
+            await this.storageManager.cycleEstado(curso.id, this, this.infoCardManager, {
+                persist: this.persistEdits
+            });
             if (this.onCreditsChange) this.onCreditsChange();
         } else {
             if (!curso.completado && !curso.cursando) {
@@ -400,6 +416,13 @@ export class GraphManager {
         this.showOptional = value;
         this.needsFullRebuild = true;
         this.dibujarGrafo();
+    }
+
+    setEditMode(value) {
+        this.editMode = Boolean(value);
+        if (this.nodeRenderer) {
+            this.nodeRenderer.editMode = this.editMode;
+        }
     }
 
     setCurrentLayout(layout) {

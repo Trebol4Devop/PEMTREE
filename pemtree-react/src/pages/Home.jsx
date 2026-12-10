@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
     Lock, BarChart4, GitBranch, Coffee,
@@ -6,17 +6,26 @@ import {
     Copy, AlertTriangle, Download, Pin, Filter,
     Sparkles, GitMerge, ChevronDown,
     ShieldCheck,
-    FileText, Mail, Link as LinkIcon
+    FileText, Mail, Link as LinkIcon, ArrowRight, Upload
 } from 'lucide-react';
 import Seo from '../components/seo/Seo';
 import CareerCard from '../components/CareerCard';
 import SiteLauncher from '../components/SiteLauncher';
+import CertificadoModal from '../components/CertificadoModal';
+import { Modal, Button } from '../components/ui';
 import { cargarCatalogo } from '../modules/data/catalogo';
+import { loadPensum } from '../modules/data/cursos';
+import { cargarCertificado } from '../modules/data/certificado';
+import { StorageManager } from '../modules/storage/StorageManager';
 
 export default function Home() {
     const [careers, setCareers] = useState([]);
     const [launcherOpen, setLauncherOpen] = useState(false);
     const [selectedCareer, setSelectedCareer] = useState(null);
+    const [certPromptOpen, setCertPromptOpen] = useState(false);
+    const [certModalOpen, setCertModalOpen] = useState(false);
+    const [certificado, setCertificado] = useState(() => cargarCertificado());
+    const storageManagerMemo = useMemo(() => new StorageManager(), []);
 
     useEffect(() => {
         let cancelled = false;
@@ -63,14 +72,42 @@ export default function Home() {
         return () => { cancelled = true; };
     }, []);
 
-    const handleSelectCareer = (jsonFile) => {
+    const handleSelectCareer = async (jsonFile) => {
         try {
             localStorage.setItem('pemtree_pensum_actual', jsonFile);
         } catch {
             // ignore
         }
+        try {
+            await loadPensum(jsonFile);
+        } catch {
+            // ignore
+        }
         const career = careers.find(c => c.jsonFile === jsonFile);
         setSelectedCareer(career || null);
+
+        const currentCert = cargarCertificado();
+        setCertificado(currentCert);
+
+        const pensumKey = jsonFile.split('/').pop().replace(/\.json$/i, '');
+        const promptKey = `pemtree_cert_prompted_${pensumKey}`;
+        let alreadyPrompted = false;
+        try {
+            alreadyPrompted = localStorage.getItem(promptKey) === 'true';
+        } catch {
+            // ignore
+        }
+
+        if (!alreadyPrompted && !currentCert) {
+            try {
+                localStorage.setItem(promptKey, 'true');
+            } catch {
+                // ignore
+            }
+            setCertPromptOpen(true);
+            return;
+        }
+
         setLauncherOpen(true);
     };
 
@@ -232,12 +269,6 @@ export default function Home() {
             >
                 <div className="absolute inset-0 bg-white/45 dark:bg-[#0E1624]/55"></div>
                 <div className="pt-24 sm:pt-32 pb-12 sm:pb-16 px-4 text-center max-w-6xl mx-auto flex flex-col items-center relative z-10">
-                    <div className="flex items-center justify-center mb-6">
-                        <span className="text-[11px] font-extrabold uppercase tracking-widest text-[#3B6988] dark:text-[#6BA3C8] bg-[#E6EFF5] dark:bg-[#1A2B38] px-3.5 py-1 rounded-full shadow-xs text-center">
-                            Red Estudiantil de Ingeniería
-                        </span>
-                    </div>
-
                     <h1 className="text-[44px] md:text-[62px] leading-[1.1] font-extrabold text-[#172B4D] dark:text-white tracking-tight max-w-3xl">
                         PEMTREE: <br />
                         Descubre la ruta de tu <span className="relative inline-block">
@@ -288,9 +319,6 @@ export default function Home() {
             <section className="w-full bg-[#FAFBFC] dark:bg-[#0E1624] py-16 px-4 shrink-0 flex-grow">
                 <div className="max-w-7xl mx-auto">
                     <div className="text-center mb-12">
-                        <p className="text-[11px] font-extrabold uppercase tracking-widest text-[#3B6988] dark:text-[#6BA3C8] bg-[#E6EFF5] dark:bg-[#1A2B38] inline-block px-3 py-1 rounded-full mb-4">
-                            Herramientas
-                        </p>
                         <h2 className="text-2xl md:text-3xl font-extrabold text-[#172B4D] dark:text-white tracking-tight mb-3">
                             Tres herramientas, una sola plataforma
                         </h2>
@@ -395,9 +423,6 @@ export default function Home() {
             <section className="w-full bg-white dark:bg-[#0F1726] py-16 px-4 shrink-0">
                 <div className="max-w-6xl mx-auto">
                     <div className="text-center mb-12">
-                        <p className="text-[11px] font-extrabold uppercase tracking-widest text-[#3B6988] dark:text-[#6BA3C8] bg-[#E6EFF5] dark:bg-[#1A2B38] inline-block px-3 py-1 rounded-full mb-4">
-                            Guía Académica FIUSAC
-                        </p>
                         <h2 className="text-2xl md:text-3xl font-extrabold text-[#172B4D] dark:text-white tracking-tight mb-3">
                             Todo lo que necesitas saber sobre el Pensum CLAR y tu Carrera
                         </h2>
@@ -476,9 +501,6 @@ export default function Home() {
             <section className="w-full bg-[#FAFBFC] dark:bg-[#0E1624] py-16 px-4 shrink-0">
                 <div className="max-w-4xl mx-auto">
                     <div className="text-center mb-12">
-                        <p className="text-[11px] font-extrabold uppercase tracking-widest text-[#3B6988] dark:text-[#6BA3C8] bg-[#E6EFF5] dark:bg-[#1A2B38] inline-block px-3 py-1 rounded-full mb-4">
-                            Soporte & Ayuda
-                        </p>
                         <h2 className="text-3xl md:text-4xl font-extrabold text-[#172B4D] dark:text-white tracking-tight mb-3">
                             Preguntas Frecuentes (FAQ)
                         </h2>
@@ -562,6 +584,67 @@ export default function Home() {
                 </div>
             </section>
 
+            <section className="w-full py-16 sm:py-24 px-4 sm:px-6 bg-[#F4F5F7] dark:bg-[#131D2D] transition-colors duration-300">
+                <div className="max-w-5xl mx-auto space-y-10">
+                    <div className="text-center space-y-3 max-w-2xl mx-auto">
+                        <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-[#172B4D] dark:text-slate-100">
+                            ¿Quieres apoyar o enviarnos tus sugerencias?
+                        </h2>
+                        <p className="text-sm sm:text-base text-[#5E6C84] dark:text-slate-300 leading-relaxed">
+                            PEMTREE mejora con tu ayuda. Reporta errores, propón nuevas funciones o contribuye directamente al proyecto.
+                        </p>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <a
+                            href="https://github.com/Trebol4Devop/PEMTREE"
+                            target="_blank"
+                            rel="noreferrer"
+                            className="group flex flex-col justify-between gap-6 p-7 sm:p-8 rounded-2xl bg-white dark:bg-[#1C2636] shadow-sm hover:shadow-xl transition-all duration-200 no-underline hover:-translate-y-0.5"
+                        >
+                            <div className="space-y-3">
+                                <div className="w-12 h-12 rounded-2xl bg-[#E6EFF5] dark:bg-[#1A2B38] text-[#3B6988] dark:text-[#6BA3C8] flex items-center justify-center">
+                                    <GitBranch size={24} />
+                                </div>
+                                <h3 className="text-lg sm:text-xl font-extrabold text-[#172B4D] dark:text-slate-100">
+                                    Contribuye en el repositorio
+                                </h3>
+                                <p className="text-sm text-[#5E6C84] dark:text-slate-300 leading-relaxed">
+                                    Revisa el código fuente, abre un issue o envía un pull request en GitHub.
+                                </p>
+                            </div>
+                            <span className="inline-flex items-center gap-1.5 text-sm font-bold text-[#3B6988] dark:text-[#6BA3C8] group-hover:translate-x-0.5 transition-transform w-fit">
+                                <span>Ir al repositorio en GitHub</span>
+                                <ArrowRight size={15} />
+                            </span>
+                        </a>
+
+                        <a
+                            href="https://mail.google.com/mail/?view=cm&fs=1&to=trebol4devop@proton.me&su=Sugerencia%20PEMTREE"
+                            target="_blank"
+                            rel="noreferrer"
+                            className="group flex flex-col justify-between gap-6 p-7 sm:p-8 rounded-2xl bg-[#172B4D] dark:bg-[#1A2B38] text-white shadow-sm hover:shadow-xl transition-all duration-200 no-underline hover:-translate-y-0.5"
+                        >
+                            <div className="space-y-3">
+                                <div className="w-12 h-12 rounded-2xl bg-white/10 text-white flex items-center justify-center">
+                                    <Mail size={24} />
+                                </div>
+                                <h3 className="text-lg sm:text-xl font-extrabold text-white">
+                                    Envíanos tus sugerencias
+                                </h3>
+                                <p className="text-sm text-white/80 leading-relaxed">
+                                    ¿Tienes ideas, correcciones de pensum o comentarios? Escríbenos directamente a nuestro correo.
+                                </p>
+                            </div>
+                            <span className="inline-flex items-center gap-1.5 text-sm font-bold text-white/95 group-hover:translate-x-0.5 transition-transform w-fit">
+                                <span>trebol4devop@proton.me</span>
+                                <ArrowRight size={15} />
+                            </span>
+                        </a>
+                    </div>
+                </div>
+            </section>
+
             <footer className="bg-[#172B4D] dark:bg-[#0E1624] text-white py-12 px-6 mt-auto select-none w-full shrink-0">
                 <div className="max-w-6xl mx-auto flex flex-col items-center gap-6">
                     <div className="flex flex-col items-center gap-3">
@@ -575,20 +658,11 @@ export default function Home() {
                         <a href="https://politicas-de-privacidad-trebol4devop.netlify.app/policy.html?id=privacy_es_pemtree" target="_blank" rel="noreferrer" className="flex items-center gap-2 hover:opacity-90 transition text-white no-underline">
                             <ShieldCheck size={16} /> Privacidad
                         </a>
-                        <a href="mailto:trebol4devop@proton.me" className="flex items-center gap-2 hover:opacity-90 transition text-white no-underline">
-                            <Mail size={16} /> Contacto
-                        </a>
                         <a href="https://www.linkedin.com/company/trebol4devop/" target="_blank" rel="noreferrer" className="flex items-center gap-2 hover:opacity-90 transition text-white no-underline">
                             <LinkIcon size={16} /> LinkedIn
                         </a>
                         <Link to="/normas" className="flex items-center gap-2 hover:opacity-90 transition">
                             <ShieldCheck size={16} /> Normas de la comunidad
-                        </Link>
-                        <Link to="/normas#descargo" className="flex items-center gap-2 hover:opacity-90 transition">
-                            <FileText size={16} /> Descargo
-                        </Link>
-                        <Link to="/normas#terminos" className="flex items-center gap-2 hover:opacity-90 transition">
-                            <FileText size={16} /> Términos de servicio
                         </Link>
                     </div>
                     <div className="w-full pt-5 flex flex-col items-center gap-2.5 text-center">
@@ -602,6 +676,60 @@ export default function Home() {
                 open={launcherOpen}
                 onClose={() => setLauncherOpen(false)}
                 selectedCareer={selectedCareer}
+            />
+
+            <Modal
+                isOpen={certPromptOpen}
+                onClose={() => {
+                    setCertPromptOpen(false);
+                    setLauncherOpen(true);
+                }}
+                title="¿Cargar certificado de estudios?"
+                icon={FileText}
+                size="sm"
+            >
+                <div className="space-y-4">
+                    <p className="text-xs sm:text-sm text-[#5E6C84] dark:text-slate-300 leading-relaxed">
+                        {selectedCareer?.name
+                            ? `Elegiste ${selectedCareer.name}. `
+                            : ''}
+                        Si tienes tu certificado de estudios en PDF, puedes subirlo ahora para marcar automáticamente tus cursos aprobados.
+                    </p>
+                    <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-1">
+                        <Button
+                            variant="secondary"
+                            onClick={() => {
+                                setCertPromptOpen(false);
+                                setLauncherOpen(true);
+                            }}
+                            className="text-xs"
+                        >
+                            Ahora no
+                        </Button>
+                        <Button
+                            variant="primary"
+                            onClick={() => {
+                                setCertPromptOpen(false);
+                                setCertModalOpen(true);
+                            }}
+                            className="text-xs flex items-center justify-center gap-1.5"
+                        >
+                            <Upload size={14} />
+                            <span>Cargar certificado</span>
+                        </Button>
+                    </div>
+                </div>
+            </Modal>
+
+            <CertificadoModal
+                isOpen={certModalOpen}
+                onClose={() => {
+                    setCertModalOpen(false);
+                    setLauncherOpen(true);
+                }}
+                certificado={certificado}
+                storageManager={storageManagerMemo}
+                onCertificadoChange={(nextCert) => setCertificado(nextCert)}
             />
         </div>
         </>

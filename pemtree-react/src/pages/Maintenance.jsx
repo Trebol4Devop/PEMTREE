@@ -11,7 +11,7 @@ export default function Maintenance() {
                 description="El Foro Estudiantil y el directorio de Grupos se encuentran temporalmente en mantenimiento."
             />
             <div className="flex-1 overflow-y-auto bg-[#F4F5F7] dark:bg-[#0E1624] p-4 sm:p-8 flex items-center justify-center min-h-[calc(100vh-4rem)]">
-                <Card className="max-w-lg w-full text-center p-6 sm:p-8 flex flex-col items-center gap-5 shadow-xl border border-[#DFE1E6] dark:border-[#3E4C5E]">
+                <Card className="max-w-lg w-full text-center p-6 sm:p-8 flex flex-col items-center gap-5 shadow-xl">
                     <div className="w-16 h-16 rounded-2xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shadow-inner">
                         <Wrench size={32} />
                     </div>
