@@ -62,6 +62,10 @@ function getPromedioKey() {
     const pk = getPensumKey();
     return pk ? `pemtree_promedio_${pk}` : 'pemtree_promedio_default';
 }
+function getCongresosKey() {
+    const pk = getPensumKey();
+    return pk ? `pemtree_congresos_${pk}` : 'pemtree_congresos_default';
+}
 
 function getSimultaneousKey() {
     const pk = getPensumKey();
@@ -294,6 +298,13 @@ export default function Planner({ currentPensum, openHelp }) {
             return isNaN(val) ? 0 : val;
         } catch { return 0; }
     });
+    const [congresosCreditos, setCongresosCreditos] = useState(() => {
+        try {
+            const raw = localStorage.getItem(getCongresosKey());
+            const val = raw ? parseInt(raw, 10) : 0;
+            return isNaN(val) || val < 0 ? 0 : val;
+        } catch { return 0; }
+    });
     const [simultaneous, setSimultaneous] = useState(() => {
         try {
             return localStorage.getItem(getSimultaneousKey()) === 'true';
@@ -395,6 +406,10 @@ export default function Planner({ currentPensum, openHelp }) {
     useEffect(() => {
         localStorage.setItem(getPromedioKey(), String(promedio));
     }, [promedio]);
+
+    useEffect(() => {
+        localStorage.setItem(getCongresosKey(), String(congresosCreditos));
+    }, [congresosCreditos]);
 
     useEffect(() => {
         localStorage.setItem(getSimultaneousKey(), String(simultaneous));
@@ -578,11 +593,31 @@ export default function Planner({ currentPensum, openHelp }) {
             if (norm && !cursoByNormCode.has(norm)) cursoByNormCode.set(norm, c);
         }
 
+        const result = [];
         let semCounter = 0;
-        let vacCounter = 0;
-        return rawPeriods.map((periodo) => {
+
+        for (const periodo of rawPeriods) {
             const isVac = periodo.tipo === 'vac';
-            const num = isVac ? ++vacCounter : ++semCounter;
+
+            if (!isVac) {
+                // Antes de Semestre K (para K >= 2), asegurar que exista Vacaciones (K - 1) fija en blanco si no hubo cursos
+                if (semCounter >= 1) {
+                    const expectedVacNum = semCounter;
+                    const last = result[result.length - 1];
+                    if (!last || last.tipo !== 'vac' || last.seqNum !== expectedVacNum) {
+                        result.push({
+                            tipo: 'vac',
+                            id: `empty-vac-${expectedVacNum}`,
+                            anio: null,
+                            seqNum: expectedVacNum,
+                            courseObjs: []
+                        });
+                    }
+                }
+                semCounter += 1;
+            }
+
+            const num = isVac ? Math.max(1, semCounter) : semCounter;
             const courseObjs = periodo.cursos.map((cursoCert, idx) => {
                 const match = cursoByNormCode.get(normalizarCodigoCurso(cursoCert.codigo));
                 if (match) {
@@ -598,12 +633,15 @@ export default function Planner({ currentPensum, openHelp }) {
                     completado: true
                 };
             });
-            return {
+
+            result.push({
                 ...periodo,
                 seqNum: num,
                 courseObjs
-            };
-        });
+            });
+        }
+
+        return result;
     }, [certificado, simultaneous, mergedCursoMap]);
 
     const certSummary = useMemo(() => {
@@ -839,8 +877,8 @@ export default function Planner({ currentPensum, openHelp }) {
 
     const lineCredits = useCallback((line) => {
         const resolveMap = simultaneous ? mergedCursoMap : cursoMap;
-        return sumLineCredits(line, resolveMap);
-    }, [simultaneous, mergedCursoMap]);
+        return sumLineCredits(line, resolveMap) + (congresosCreditos || 0);
+    }, [simultaneous, mergedCursoMap, congresosCreditos]);
 
     const updateLine = useCallback((lineId, updater) => {
         setLines(prev => {
@@ -1131,9 +1169,58 @@ export default function Planner({ currentPensum, openHelp }) {
         setSuficiencias(prev => [...prev, courseId]);
     }, [lines, suficiencias, suficienciaFails, addToast]);
 
+    const handleCertToggleSuficiencia = useCallback((courseId, semesterNum) => {
+        const blockId = `sem-${semesterNum}`;
+
+        if (suficiencias.includes(courseId)) {
+            setSuficiencias(prev => prev.filter(id => id !== courseId));
+            return;
+        }
+
+        if (suficienciaFails.includes(courseId)) {
+            addToast('Suficiencia reprobada — debes cursarlo normalmente (Art. 55)');
+            return;
+        }
+
+        const semesterSuficiencias = (certFuture.plan[blockId] || []).filter(id => suficiencias.includes(id));
+        if (semesterSuficiencias.length >= 1) {
+            addToast('Solo 1 suficiencia por semestre');
+            return;
+        }
+
+        setSuficiencias(prev => [...prev, courseId]);
+    }, [certFuture.plan, suficiencias, suficienciaFails, addToast]);
+
+    const handleCertPeriodToggleSuficiencia = useCallback((courseId, semesterNum) => {
+        if (suficiencias.includes(courseId)) {
+            setSuficiencias(prev => prev.filter(id => id !== courseId));
+            return;
+        }
+
+        if (suficienciaFails.includes(courseId)) {
+            addToast('Suficiencia reprobada — debes cursarlo normalmente (Art. 55)');
+            return;
+        }
+
+        const periodo = certificatePeriods.find(p => p.tipo !== 'vac' && p.seqNum === semesterNum);
+        const periodIds = periodo ? periodo.courseObjs.map(c => c.id) : [];
+        const semesterSuficiencias = periodIds.filter(id => suficiencias.includes(id));
+        if (semesterSuficiencias.length >= 1) {
+            addToast('Solo 1 suficiencia por semestre');
+            return;
+        }
+
+        setSuficiencias(prev => [...prev, courseId]);
+    }, [certificatePeriods, suficiencias, suficienciaFails, addToast]);
+
     const handlePromedioChange = useCallback((e) => {
         const val = parseFloat(e.target.value);
         setPromedio(isNaN(val) ? 0 : Math.min(100, Math.max(0, val)));
+    }, []);
+
+    const handleCongresosChange = useCallback((e) => {
+        const val = parseInt(e.target.value, 10);
+        setCongresosCreditos(isNaN(val) || val < 0 ? 0 : val);
     }, []);
 
     /* Touch drag and drop for mobile */
@@ -1301,6 +1388,20 @@ export default function Planner({ currentPensum, openHelp }) {
                         placeholder="0-100"
                         className="planner-promedio-input"
                     />
+                    <label className="planner-promedio-label" htmlFor="planner-congresos" title="Créditos por congresos estudiantiles">
+                        Congresos:
+                    </label>
+                    <input
+                        id="planner-congresos"
+                        type="number"
+                        min="0"
+                        step="1"
+                        value={congresosCreditos || ''}
+                        onChange={handleCongresosChange}
+                        placeholder="0"
+                        title="Créditos por congresos estudiantiles"
+                        className="planner-promedio-input"
+                    />
                     <label className="planner-simultaneous-label">
                         <input
                             type="checkbox"
@@ -1401,7 +1502,8 @@ export default function Planner({ currentPensum, openHelp }) {
                                     <span className="planner-line-header-credits" title="Créditos en esta línea">
                                         <strong>
                                             {(certificado.creditosAprobados ?? certificado.cursos.reduce((s, c) => s + (Number(c.creditos) || 0), 0))
-                                            + Array.from(getPlannedIds(certFuture.plan)).reduce((s, id) => s + (mergedCursoMap.get(id)?.creditos || 0), 0)}
+                                            + Array.from(getPlannedIds(certFuture.plan)).reduce((s, id) => s + (mergedCursoMap.get(id)?.creditos || 0), 0)
+                                            + (congresosCreditos || 0)}
                                         </strong> cr
                                     </span>
                                 </div>
@@ -1437,7 +1539,7 @@ export default function Planner({ currentPensum, openHelp }) {
                                                 mergedMap={simultaneous ? mergedCursoMap : null}
                                                 blockId={`cert-${periodo.id}`}
                                                 readOnly
-                                                periodBadge={String(periodo.anio)}
+                                                periodBadge={periodo.anio ? String(periodo.anio) : null}
                                             />
                                         );
                                     }
@@ -1447,6 +1549,8 @@ export default function Planner({ currentPensum, openHelp }) {
                                             semesterNum={periodo.seqNum}
                                             courses={periodo.courseObjs}
                                             maxCredits={maxCredits}
+                                            suficiencias={suficiencias}
+                                            onToggleSuficiencia={handleCertPeriodToggleSuficiencia}
                                             mergedMap={simultaneous ? mergedCursoMap : null}
                                             blockId={`cert-${periodo.id}`}
                                             readOnly
@@ -1469,6 +1573,7 @@ export default function Planner({ currentPensum, openHelp }) {
                                                 suficiencias={suficiencias}
                                                 onDrop={handleCertDrop}
                                                 onRemoveChip={handleCertRemoveChip}
+                                                onToggleSuficiencia={handleCertToggleSuficiencia}
                                                 mergedMap={simultaneous ? mergedCursoMap : null}
                                                 advertenciasMap={avisosData.porId}
                                                 blockId={block.id}
