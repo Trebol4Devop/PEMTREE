@@ -18,6 +18,7 @@ export class NodeRenderer {
         this.longPressThreshold = 500;
         this.touchHandled = false;
         this.touchStartPos = null;
+        this.editMode = false;
     }
 
     async dibujarNodo(graphGroup, curso, showCriticalPath, temaOscuro, onClickCallback, onDoubleClickCallback, onLongPressCallback, selectedNode = null) {
@@ -101,6 +102,18 @@ export class NodeRenderer {
 
             if (this.touchHandled) {
                 this.touchHandled = false;
+                return;
+            }
+
+            if (this.editMode) {
+                if (this.clickTimeout) {
+                    clearTimeout(this.clickTimeout);
+                    this.clickTimeout = null;
+                }
+                this.lastClickData = { cursoId: null, time: 0 };
+                if (onClickCallback) {
+                    onClickCallback(curso);
+                }
                 return;
             }
 

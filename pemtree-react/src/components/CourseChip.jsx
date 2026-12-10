@@ -8,7 +8,7 @@ function peorNivel(avisos) {
     return 'info';
 }
 
-export default function CourseChip({ curso, onDragStart, onRemove, isSuficiencia, onToggleSuficiencia, sourceBlock, mergedMap, advertencias }) {
+export default function CourseChip({ curso, onDragStart, onRemove, isSuficiencia, onToggleSuficiencia, sourceBlock, mergedMap, advertencias, readOnly = false, className = '' }) {
     const primary = (curso.colors?.leftTop?.fill) || currentPensumColors.primary || '#fc904f';
     const secondary = (curso.colors?.leftBottom?.fill) || currentPensumColors.secondary || '#ffd0b6';
     const textFill = (curso.colors?.text?.fill) || '#333';
@@ -27,18 +27,19 @@ export default function CourseChip({ curso, onDragStart, onRemove, isSuficiencia
 
     const isDark = document.documentElement.classList.contains('dark');
     const codeSuffix = curso.completado ? ' ✓' : (curso.cursando ? ' ●' : '');
+    const canDrag = !isSuficiencia && !readOnly;
 
     return (
         <div
-            className={`planner-chip ${isSuficiencia ? 'planner-chip-suficiencia' : ''}`}
-            draggable={!isSuficiencia}
-            onDragStart={isSuficiencia ? undefined : (e) => {
+            className={`planner-chip ${isSuficiencia ? 'planner-chip-suficiencia' : ''} ${className}`.trim()}
+            draggable={canDrag}
+            onDragStart={!canDrag ? undefined : (e) => {
                 e.dataTransfer.setData('courseId', String(curso.id));
                 e.dataTransfer.setData('sourceBlock', sourceBlock || '');
                 e.dataTransfer.effectAllowed = 'move';
                 if (onDragStart) onDragStart(curso.id);
             }}
-            onTouchStart={isSuficiencia ? undefined : (e) => {
+            onTouchStart={!canDrag ? undefined : (e) => {
                 e.preventDefault();
                 window.__touchDrag = {
                     courseId: curso.id,
@@ -55,7 +56,7 @@ export default function CourseChip({ curso, onDragStart, onRemove, isSuficiencia
                     }
                 };
             }}
-            onTouchMove={isSuficiencia ? undefined : (e) => {
+            onTouchMove={!canDrag ? undefined : (e) => {
                 if (window.__touchDrag) e.preventDefault();
             }}
         >

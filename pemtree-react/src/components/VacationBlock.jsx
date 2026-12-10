@@ -17,7 +17,7 @@ const ORDINAL_VACATIONS = [
     'DUODÉCIMAS',
 ];
 
-export default function VacationBlock({ vacNum, courses, onDrop, onRemoveChip, mergedMap, onToggle, advertenciasMap, blockId, magTotales, onOpenOptimizer }) {
+export default function VacationBlock({ vacNum, courses, onDrop, onRemoveChip, mergedMap, onToggle, advertenciasMap, blockId, magTotales, onOpenOptimizer, readOnly = false, periodBadge = null }) {
     const isFull = courses.length >= 2;
     const excedeMagistral = magTotales && magTotales.excede;
     const ordinalTitle = ORDINAL_VACATIONS[vacNum] || `${vacNum}ªs`;
@@ -26,15 +26,15 @@ export default function VacationBlock({ vacNum, courses, onDrop, onRemoveChip, m
     return (
         <div
             className={`planner-block planner-block-vacation ${isFull ? 'planner-block-vacation-full' : ''} ${excedeMagistral ? 'planner-block-vacation-over' : ''}`}
-            data-block-id={`vac-${vacNum}`}
-            onDragOver={(e) => { e.preventDefault(); e.currentTarget.classList.add('planner-block-over'); }}
-            onDragLeave={(e) => { e.currentTarget.classList.remove('planner-block-over'); }}
-            onDrop={(e) => {
+            data-block-id={blockId || `vac-${vacNum}`}
+            onDragOver={readOnly ? undefined : (e) => { e.preventDefault(); e.currentTarget.classList.add('planner-block-over'); }}
+            onDragLeave={readOnly ? undefined : (e) => { e.currentTarget.classList.remove('planner-block-over'); }}
+            onDrop={readOnly ? undefined : (e) => {
                 e.preventDefault();
                 e.currentTarget.classList.remove('planner-block-over');
                 const courseId = parseInt(e.dataTransfer.getData('courseId'), 10);
                 const sourceBlock = e.dataTransfer.getData('sourceBlock');
-                if (!isNaN(courseId)) onDrop(courseId, `vac-${vacNum}`, sourceBlock);
+                if (!isNaN(courseId) && onDrop) onDrop(courseId, `vac-${vacNum}`, sourceBlock);
             }}
         >
             <div className="planner-block-header planner-block-header-vacation">
@@ -49,7 +49,10 @@ export default function VacationBlock({ vacNum, courses, onDrop, onRemoveChip, m
                             <small>VACACIONES</small>
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                            <span className="planner-block-capacity">{courses.length}/2</span>
+                            {periodBadge && (
+                                <span className="text-[10px] font-bold opacity-65">{periodBadge}</span>
+                            )}
+                            <span className="planner-block-capacity">{readOnly ? `${courses.reduce((s, c) => s + (c.creditos || 0), 0)} cr` : `${courses.length}/2`}</span>
                             {onOpenOptimizer && (
                                 <button
                                     type="button"
@@ -90,15 +93,16 @@ export default function VacationBlock({ vacNum, courses, onDrop, onRemoveChip, m
                 />
             </div>
             <div className="planner-block-body">
-                {courses.length === 0 && !isFull && (
+                {courses.length === 0 && !readOnly && (
                     <div className="planner-block-empty">Max 2</div>
                 )}
                 {courses.map(curso => (
                     <CourseChip
                         key={curso.id}
                         curso={curso}
-                        onRemove={onRemoveChip}
-                        sourceBlock={`vac-${vacNum}`}
+                        readOnly={readOnly}
+                        onRemove={readOnly ? undefined : onRemoveChip}
+                        sourceBlock={blockId || `vac-${vacNum}`}
                         mergedMap={mergedMap}
                         advertencias={advertenciasMap ? advertenciasMap.get(`${blockId}:${curso.id}`) : undefined}
                     />
