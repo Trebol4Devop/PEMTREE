@@ -1,6 +1,12 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { Plus, X, BookOpen, Copy, Pencil, Trash2, Share2, Upload, Download, Check, MessageCircle, Mail } from 'lucide-react';
-import { cursoMap, getPensumKey, listAvailablePensums } from '../modules/data/cursos';
+import { Plus, X, BookOpen, Copy, Pencil, Trash2, Share2, Upload, Download, Check, MessageCircle, Mail, Lock } from 'lucide-react';
+import { cursos, cursoMap, getPensumKey, listAvailablePensums } from '../modules/data/cursos';
+import {
+    CERTIFICADO_UPDATED_EVENT,
+    agruparCursosCertificadoPorPeriodo,
+    cargarCertificado,
+    normalizarCodigoCurso
+} from '../modules/data/certificado';
 import { construirCursosDesdeCatalogo } from '../modules/data/importFromJSON';
 import { cargarCatalogo, cargarReputacion, getCarreraDePensum } from '../modules/data/catalogo';
 import { restoreScheduleBackup } from '../modules/schedule';
@@ -16,6 +22,30 @@ import HelpButton from './onboarding/HelpButton';
 
 const INITIAL_SEMESTERS = 3;
 const SIMULTANEOUS_BONUS = 5;
+const CERT_LINE_ID = '__certificado__';
+const getCertLineNameKey = () => `pemtree_cert_line_name_${getPensumKey() || 'default'}`;
+
+function getCertFuturePlanKey() {
+    const pk = getPensumKey();
+    return pk ? `pemtree_cert_future_${pk}` : 'pemtree_cert_future_default';
+}
+
+function loadCertFuturePlan() {
+    try {
+        const raw = localStorage.getItem(getCertFuturePlanKey());
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') {
+                return {
+                    extraSemesters: Number(parsed.extraSemesters) >= 0 ? Number(parsed.extraSemesters) : 1,
+                    hiddenVacations: Array.isArray(parsed.hiddenVacations) ? parsed.hiddenVacations : [],
+                    plan: parsed.plan && typeof parsed.plan === 'object' ? parsed.plan : {}
+                };
+            }
+        }
+    } catch { /* ignore */ }
+    return { extraSemesters: 1, hiddenVacations: [], plan: {} };
+}
 
 
 function getStorageKey() {
@@ -192,6 +222,15 @@ function decodePlanPayload(code) {
 }
 
 export default function Planner({ currentPensum, openHelp }) {
+    const [certificado, setCertificado] = useState(() => cargarCertificado());
+    const [certFuture, setCertFuture] = useState(() => loadCertFuturePlan());
+
+    useEffect(() => {
+        try {
+            localStorage.setItem(getCertFuturePlanKey(), JSON.stringify(certFuture));
+        } catch { /* ignore */ }
+    }, [certFuture]);
+
     const { toasts, addToast, removeToast } = useToast();
     const [showPool, setShowPool] = useState(false);
     const [showWarning, setShowWarning] = useState(() => {
@@ -199,9 +238,20 @@ export default function Planner({ currentPensum, openHelp }) {
     });
 
     const [lines, setLines] = useState(() => loadLinesFromStorage());
-    const [selectedLineId, setSelectedLineId] = useState(() => lines[0]?.id ?? null);
+    const [selectedLineId, setSelectedLineId] = useState(() => {
+        const cert = cargarCertificado();
+        if (cert?.cursos?.length) return CERT_LINE_ID;
+        return lines[0]?.id ?? null;
+    });
     const [renamingLineId, setRenamingLineId] = useState(null);
     const [renameValue, setRenameValue] = useState('');
+    const [certLineName, setCertLineName] = useState(() => {
+        try {
+            return localStorage.getItem(getCertLineNameKey()) || 'Historial';
+        } catch {
+            return 'Historial';
+        }
+    });
     const [confirmDeleteModal, setConfirmDeleteModal] = useState({ isOpen: false, lineId: null, lineName: '' });
 
     // Estados para compartir e importar planificación
@@ -235,6 +285,10 @@ export default function Planner({ currentPensum, openHelp }) {
 
     const [promedio, setPromedio] = useState(() => {
         try {
+            const cert = cargarCertificado();
+            if (cert?.promedio != null && !isNaN(Number(cert.promedio))) {
+                return Number(cert.promedio);
+            }
             const raw = localStorage.getItem(getPromedioKey());
             const val = raw ? parseFloat(raw) : NaN;
             return isNaN(val) ? 0 : val;
@@ -480,13 +534,12 @@ export default function Planner({ currentPensum, openHelp }) {
     }, [simultaneous, secondCursoMap]);
 
     const selectedLine = useMemo(
-        () => lines.find(l => l.id === selectedLineId) || lines[0] || null,
-        [lines, selectedLineId]
+        () => {
+            if (selectedLineId === CERT_LINE_ID && certificado) return null;
+            return lines.find(l => l.id === selectedLineId) || lines[0] || null;
+        },
+        [lines, selectedLineId, certificado]
     );
-
-    const selectedLinePlannedIds = useMemo(() => {
-        return getPlannedIds(selectedLine?.plan || {});
-    }, [selectedLine]);
 
     const mergedCursoMap = useMemo(() => {
         const map = new Map();
@@ -496,6 +549,266 @@ export default function Planner({ currentPensum, openHelp }) {
         }
         return map;
     }, [secondCursoMap]);
+
+    useEffect(() => {
+        const onCertUpdated = (e) => {
+            const nextCert = e.detail ?? cargarCertificado();
+            setCertificado(nextCert);
+            if (nextCert?.cursos?.length) {
+                setSelectedLineId(CERT_LINE_ID);
+            } else {
+                setSelectedLineId(lines[0]?.id ?? null);
+            }
+            if (nextCert?.promedio != null && !isNaN(Number(nextCert.promedio))) {
+                setPromedio(Number(nextCert.promedio));
+            }
+        };
+        window.addEventListener(CERTIFICADO_UPDATED_EVENT, onCertUpdated);
+        return () => window.removeEventListener(CERTIFICADO_UPDATED_EVENT, onCertUpdated);
+    }, [lines]);
+
+    const certificatePeriods = useMemo(() => {
+        const rawPeriods = agruparCursosCertificadoPorPeriodo(certificado);
+        if (rawPeriods.length === 0) return [];
+
+        const cursoByNormCode = new Map();
+        const resolveList = simultaneous && mergedCursoMap ? Array.from(mergedCursoMap.values()) : cursos;
+        for (const c of resolveList) {
+            const norm = normalizarCodigoCurso(c.codigo);
+            if (norm && !cursoByNormCode.has(norm)) cursoByNormCode.set(norm, c);
+        }
+
+        let semCounter = 0;
+        let vacCounter = 0;
+        return rawPeriods.map((periodo) => {
+            const isVac = periodo.tipo === 'vac';
+            const num = isVac ? ++vacCounter : ++semCounter;
+            const courseObjs = periodo.cursos.map((cursoCert, idx) => {
+                const match = cursoByNormCode.get(normalizarCodigoCurso(cursoCert.codigo));
+                if (match) {
+                    return { ...match, completado: true };
+                }
+                return {
+                    id: `cert-${cursoCert.codigo}-${idx}`,
+                    codigo: cursoCert.codigo,
+                    nombre: cursoCert.nombre,
+                    creditos: cursoCert.creditos,
+                    semestre: num,
+                    prerequisitos: [],
+                    completado: true
+                };
+            });
+            return {
+                ...periodo,
+                seqNum: num,
+                courseObjs
+            };
+        });
+    }, [certificado, simultaneous, mergedCursoMap]);
+
+    const certSummary = useMemo(() => {
+        let semCount = 0;
+        let vacCount = 0;
+        const courseIdsSet = new Set();
+        for (const p of certificatePeriods) {
+            if (p.tipo === 'vac') vacCount = Math.max(vacCount, p.seqNum);
+            else semCount = Math.max(semCount, p.seqNum);
+            for (const c of p.courseObjs) {
+                if (typeof c.id === 'number') courseIdsSet.add(c.id);
+            }
+        }
+        return { semCount, vacCount, courseIdsSet };
+    }, [certificatePeriods]);
+
+    const certFutureBlocks = useMemo(() => {
+        const blocks = [];
+        if (certFuture.extraSemesters <= 0) return blocks;
+        let nextVacNum = certSummary.vacCount + 1;
+        const lastCertPeriod = certificatePeriods[certificatePeriods.length - 1];
+
+        if (lastCertPeriod && lastCertPeriod.tipo !== 'vac') {
+            const vNum = nextVacNum++;
+            if (certFuture.hiddenVacations.includes(vNum)) {
+                blocks.push({ type: 'vacation_hidden', id: `vac-hidden-${vNum}`, vacNum: vNum });
+            } else {
+                blocks.push({ type: 'vacation', id: `vac-${vNum}`, vacNum: vNum });
+            }
+        }
+
+        for (let i = 1; i <= certFuture.extraSemesters; i++) {
+            const semNum = certSummary.semCount + i;
+            blocks.push({ type: 'semester', id: `sem-${semNum}`, semester: semNum });
+            if (i < certFuture.extraSemesters) {
+                const vNum = nextVacNum++;
+                if (certFuture.hiddenVacations.includes(vNum)) {
+                    blocks.push({ type: 'vacation_hidden', id: `vac-hidden-${vNum}`, vacNum: vNum });
+                } else {
+                    blocks.push({ type: 'vacation', id: `vac-${vNum}`, vacNum: vNum });
+                }
+            }
+        }
+        return blocks;
+    }, [certFuture.extraSemesters, certFuture.hiddenVacations, certSummary.semCount, certSummary.vacCount, certificatePeriods]);
+
+    const selectedLinePlannedIds = useMemo(() => {
+        if (selectedLineId === CERT_LINE_ID && certificado) {
+            const ids = new Set(getPlannedIds(certFuture.plan));
+            for (const id of certSummary.courseIdsSet) {
+                ids.add(id);
+            }
+            return ids;
+        }
+        return getPlannedIds(selectedLine?.plan || {});
+    }, [selectedLine, selectedLineId, certificado, certFuture.plan, certSummary.courseIdsSet]);
+
+    const handleCertDrop = useCallback((courseId, targetBlockId, sourceBlockId) => {
+        if (certSummary.courseIdsSet.has(courseId)) {
+            addToast('Este curso ya está aprobado en el historial');
+            return;
+        }
+        const targetCourses = certFuture.plan[targetBlockId] || [];
+        const isVac = targetBlockId.startsWith('vac-');
+
+        if (isVac) {
+            if (targetCourses.length >= 2 && !targetCourses.includes(courseId)) {
+                addToast('Máximo 2 cursos por escuela de vacaciones');
+                return;
+            }
+            const course = mergedCursoMap.get(courseId);
+            if (course) {
+                const vacMatch = targetBlockId.match(/^vac-(\d+)$/);
+                const vacNum = vacMatch ? parseInt(vacMatch[1], 10) : 1;
+                const tp = vacNum % 2 === 1 ? 'vacaciones-impar' : 'vacaciones-par';
+                if (horasMagistralesCurso(String(course.codigo), tp) > 0) {
+                    const codigos = targetCourses
+                        .filter(id => id !== courseId)
+                        .map(id => mergedCursoMap.get(id))
+                        .filter(Boolean)
+                        .map(c => String(c.codigo));
+                    codigos.push(String(course.codigo));
+                    const mag = totalMagistralVacaciones(codigos, tp);
+                    if (mag.excede) {
+                        addToast('Regla de vacaciones: máximo 4h de cursos magistrales (laboratorios y prácticas no cuentan)');
+                        return;
+                    }
+                }
+            }
+        } else {
+            const course = mergedCursoMap.get(courseId);
+            if (course) {
+                const currentCredits = targetCourses
+                    .filter(id => id !== courseId)
+                    .map(id => mergedCursoMap.get(id))
+                    .filter(Boolean)
+                    .reduce((sum, c) => sum + (c.creditos || 0), 0);
+                const newTotal = currentCredits + (course.creditos || 0);
+                if (newTotal > maxCredits) {
+                    addToast(`Límite de ${maxCredits} créditos excedido (${newTotal}/${maxCredits})`);
+                    return;
+                }
+            }
+        }
+
+        for (const [blockId, ids] of Object.entries(certFuture.plan)) {
+            if (blockId !== sourceBlockId && ids.includes(courseId)) {
+                addToast('Este curso ya está planificado en esta línea');
+                return;
+            }
+        }
+
+        if (!ignorePrereqs) {
+            const course = mergedCursoMap.get(courseId);
+            const targetBlock = certFutureBlocks.find(b => b.id === targetBlockId);
+            if (course && targetBlock) {
+                const targetOrder = certFutureBlocks.indexOf(targetBlock);
+                for (const prereqId of (course.prerequisitos || [])) {
+                    if (typeof prereqId !== 'number') continue;
+                    let found = certSummary.courseIdsSet.has(prereqId);
+                    if (!found) {
+                        for (let i = 0; i < targetOrder; i++) {
+                            if ((certFuture.plan[certFutureBlocks[i].id] || []).includes(prereqId)) { found = true; break; }
+                        }
+                    }
+                    if (!found && targetCourses.includes(prereqId) && suficiencias.includes(prereqId)) {
+                        found = true;
+                    }
+                    if (!found) {
+                        const pc = mergedCursoMap.get(prereqId);
+                        addToast(`Falta prerequisito: ${pc ? pc.codigo : '#' + prereqId}`);
+                        return;
+                    }
+                }
+            }
+        }
+
+        setCertFuture(prev => ({
+            ...prev,
+            plan: {
+                ...prev.plan,
+                ...(sourceBlockId && sourceBlockId !== targetBlockId
+                    ? { [sourceBlockId]: (prev.plan[sourceBlockId] || []).filter(id => id !== courseId) }
+                    : {}),
+                [targetBlockId]: [
+                    ...((prev.plan[targetBlockId] || []).filter(id => id !== courseId)),
+                    courseId
+                ]
+            }
+        }));
+    }, [certSummary.courseIdsSet, certFuture.plan, certFutureBlocks, addToast, maxCredits, ignorePrereqs, mergedCursoMap, suficiencias]);
+
+    const handleCertRemoveChip = useCallback((courseId) => {
+        setCertFuture(prev => {
+            const nextPlan = {};
+            for (const [blockId, ids] of Object.entries(prev.plan)) {
+                nextPlan[blockId] = ids.filter(id => id !== courseId);
+            }
+            return { ...prev, plan: nextPlan };
+        });
+    }, []);
+
+    const handleCertAddSemester = useCallback(() => {
+        setCertFuture(prev => ({ ...prev, extraSemesters: prev.extraSemesters + 1 }));
+    }, []);
+
+    const handleCertRemoveSemester = useCallback(() => {
+        setCertFuture(prev => {
+            if (prev.extraSemesters <= 0) return prev;
+            const removedSem = certSummary.semCount + prev.extraSemesters;
+            const lastCertPeriod = certificatePeriods[certificatePeriods.length - 1];
+            const hasLeadingVac = Boolean(lastCertPeriod && lastCertPeriod.tipo !== 'vac');
+            const removedVac = hasLeadingVac
+                ? certSummary.vacCount + prev.extraSemesters
+                : (prev.extraSemesters > 1 ? certSummary.vacCount + prev.extraSemesters - 1 : null);
+
+            const nextPlan = {};
+            for (const [blockId, ids] of Object.entries(prev.plan)) {
+                if (blockId === `sem-${removedSem}`) continue;
+                if (removedVac !== null && blockId === `vac-${removedVac}`) continue;
+                nextPlan[blockId] = ids;
+            }
+            const nextHidden = removedVac !== null
+                ? (prev.hiddenVacations || []).filter(v => v !== removedVac)
+                : (prev.hiddenVacations || []);
+            return {
+                ...prev,
+                extraSemesters: prev.extraSemesters - 1,
+                hiddenVacations: nextHidden,
+                plan: nextPlan
+            };
+        });
+    }, [certSummary.semCount, certSummary.vacCount, certificatePeriods]);
+
+    const handleCertToggleVacation = useCallback((vacNum) => {
+        setCertFuture(prev => {
+            const hidden = prev.hiddenVacations || [];
+            if (hidden.includes(vacNum)) {
+                return { ...prev, hiddenVacations: hidden.filter(n => n !== vacNum) };
+            }
+            const nextPlan = { ...prev.plan };
+            delete nextPlan[`vac-${vacNum}`];
+            return { ...prev, hiddenVacations: [...hidden, vacNum], plan: nextPlan };
+        });
+    }, []);
 
     const avisosData = useMemo(() => {
         const porId = new Map();
@@ -596,11 +909,56 @@ export default function Planner({ currentPensum, openHelp }) {
         if (!renamingLineId) return;
         const trimmed = renameValue.trim();
         if (trimmed) {
-            setLines(prev => prev.map(l => l.id === renamingLineId ? { ...l, name: trimmed } : l));
+            if (renamingLineId === CERT_LINE_ID) {
+                setCertLineName(trimmed);
+                try {
+                    localStorage.setItem(getCertLineNameKey(), trimmed);
+                } catch { /* ignore */ }
+            } else {
+                setLines(prev => prev.map(l => l.id === renamingLineId ? { ...l, name: trimmed } : l));
+            }
         }
         setRenamingLineId(null);
         setRenameValue('');
     }, [renamingLineId, renameValue]);
+
+    const handleDuplicateCertLine = useCallback(() => {
+        const totalSemesters = Math.max(
+            INITIAL_SEMESTERS,
+            certSummary.semCount + (certFuture.extraSemesters || 0)
+        );
+        const copiedPlan = {};
+
+        for (const periodo of certificatePeriods) {
+            const blockId = periodo.tipo === 'vac' ? `vac-${periodo.seqNum}` : `sem-${periodo.seqNum}`;
+            const validIds = periodo.courseObjs
+                .map(c => c.id)
+                .filter(id => mergedCursoMap.has(id));
+            if (validIds.length > 0) {
+                copiedPlan[blockId] = [...(copiedPlan[blockId] || []), ...validIds];
+            }
+        }
+
+        for (const [blockId, ids] of Object.entries(certFuture.plan || {})) {
+            const validIds = (ids || []).filter(id => mergedCursoMap.has(id));
+            if (validIds.length > 0) {
+                copiedPlan[blockId] = [...(copiedPlan[blockId] || []), ...validIds];
+            }
+        }
+
+        const newId = `line-${Date.now()}`;
+        const copy = {
+            id: newId,
+            name: `${certLineName} (copia)`,
+            plan: copiedPlan,
+            semesterCount: totalSemesters,
+            hiddenVacations: [...(certFuture.hiddenVacations || [])],
+        };
+
+        setLines(prev => [copy, ...prev]);
+        setSelectedLineId(newId);
+        addToast(`Línea "${copy.name}" creada`);
+    }, [certificatePeriods, certSummary.semCount, certFuture, certLineName, mergedCursoMap, addToast]);
 
     const makeHandleDrop = useCallback((lineId) => (courseId, targetBlockId, sourceBlockId) => {
         const line = lines.find(l => l.id === lineId);
@@ -907,8 +1265,8 @@ export default function Planner({ currentPensum, openHelp }) {
                     onClose={dismissWarning}
                     className="mb-3"
                 >
-                    <strong>Espacio estudiantil independiente no oficial.</strong>
-                    <span> Este sitio es un proyecto comunitario independiente y no es una página oficial de la Facultad de Ingeniería ni de la Universidad de San Carlos de Guatemala. Los horarios y planes reflejados aquí son de referencia pública y podrían diferir del portal oficial. Verifica siempre en <a href="https://portal.ingenieria.usac.edu.gt" target="_blank" rel="noopener noreferrer">portal.ingenieria.usac.edu.gt</a>.</span>
+                    <strong>Espacio estudiantil no oficial.</strong>
+                    <span> Información de referencia pública; verifica siempre en <a href="https://portal.ingenieria.usac.edu.gt" target="_blank" rel="noopener noreferrer">portal.ingenieria.usac.edu.gt</a>.</span>
                 </WarningBanner>
             )}
 
@@ -921,7 +1279,13 @@ export default function Planner({ currentPensum, openHelp }) {
                         <X size={18} />
                     </button>
                 </div>
-                <CoursePool cursos={currentCursos} plannedIds={selectedLinePlannedIds} lineName={selectedLine?.name} mergedMap={simultaneous ? mergedCursoMap : null} />
+                <CoursePool
+                    cursos={currentCursos}
+                    plannedIds={selectedLinePlannedIds}
+                    lineName={selectedLineId === CERT_LINE_ID && certificado ? certLineName : selectedLine?.name}
+                    mergedMap={simultaneous ? mergedCursoMap : null}
+                    lockCompleted={selectedLineId === CERT_LINE_ID && Boolean(certificado)}
+                />
             </div>
 
             <div className="planner-content">
@@ -1004,6 +1368,176 @@ export default function Planner({ currentPensum, openHelp }) {
                     {openHelp && <HelpButton onClick={openHelp} className="self-center" />}
                 </div>
                 <div className="planner-main">
+                    {certificado && certificatePeriods.length > 0 && (
+                        <div
+                            className={`planner-line-section ${selectedLineId === CERT_LINE_ID ? 'planner-line-section-active' : ''}`}
+                            data-line-id={CERT_LINE_ID}
+                            onClick={(e) => {
+                                if (e.target.closest('button, input, .planner-block')) return;
+                                setSelectedLineId(CERT_LINE_ID);
+                            }}
+                        >
+                            <div className="planner-line-header">
+                                <div className="planner-line-header-left">
+                                    <Lock size={14} className="text-[#5E6C84] dark:text-slate-400 shrink-0" />
+                                    {renamingLineId === CERT_LINE_ID ? (
+                                        <input
+                                            type="text"
+                                            autoFocus
+                                            value={renameValue}
+                                            onChange={e => setRenameValue(e.target.value)}
+                                            onBlur={handleCommitRename}
+                                            onKeyDown={e => {
+                                                if (e.key === 'Enter') handleCommitRename();
+                                                if (e.key === 'Escape') { setRenamingLineId(null); setRenameValue(''); }
+                                            }}
+                                            className="planner-line-rename-input"
+                                        />
+                                    ) : (
+                                        <h3 className="planner-line-header-name" title={certLineName}>
+                                            {certLineName}
+                                        </h3>
+                                    )}
+                                    <span className="planner-line-header-credits" title="Créditos en esta línea">
+                                        <strong>
+                                            {(certificado.creditosAprobados ?? certificado.cursos.reduce((s, c) => s + (Number(c.creditos) || 0), 0))
+                                            + Array.from(getPlannedIds(certFuture.plan)).reduce((s, id) => s + (mergedCursoMap.get(id)?.creditos || 0), 0)}
+                                        </strong> cr
+                                    </span>
+                                </div>
+                                <div className="planner-line-header-actions">
+                                    <button
+                                        type="button"
+                                        className="planner-line-action-btn"
+                                        onClick={() => handleStartRename({ id: CERT_LINE_ID, name: certLineName })}
+                                        title="Renombrar línea"
+                                        aria-label="Renombrar línea"
+                                    >
+                                        <Pencil size={13} />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="planner-line-action-btn"
+                                        onClick={handleDuplicateCertLine}
+                                        title="Duplicar línea"
+                                        aria-label="Duplicar línea"
+                                    >
+                                        <Copy size={13} />
+                                    </button>
+                                </div>
+                            </div>
+                            <div className="planner-blocks-row justify-start">
+                                {certificatePeriods.map((periodo) => {
+                                    if (periodo.tipo === 'vac') {
+                                        return (
+                                            <VacationBlock
+                                                key={periodo.id}
+                                                vacNum={periodo.seqNum}
+                                                courses={periodo.courseObjs}
+                                                mergedMap={simultaneous ? mergedCursoMap : null}
+                                                blockId={`cert-${periodo.id}`}
+                                                readOnly
+                                                periodBadge={String(periodo.anio)}
+                                            />
+                                        );
+                                    }
+                                    return (
+                                        <SemesterBlock
+                                            key={periodo.id}
+                                            semesterNum={periodo.seqNum}
+                                            courses={periodo.courseObjs}
+                                            maxCredits={maxCredits}
+                                            mergedMap={simultaneous ? mergedCursoMap : null}
+                                            blockId={`cert-${periodo.id}`}
+                                            readOnly
+                                            periodBadge={String(periodo.anio)}
+                                        />
+                                    );
+                                })}
+                                {certFutureBlocks.map((block, idx) => {
+                                    const courseIds = certFuture.plan[block.id] || [];
+                                    const resolveMap = simultaneous ? mergedCursoMap : cursoMap;
+                                    const courseObjs = courseIds.map(id => resolveMap.get(id)).filter(Boolean);
+                                    let el;
+                                    if (block.type === 'semester') {
+                                        el = (
+                                            <SemesterBlock
+                                                key={block.id}
+                                                semesterNum={block.semester}
+                                                courses={courseObjs}
+                                                maxCredits={maxCredits}
+                                                suficiencias={suficiencias}
+                                                onDrop={handleCertDrop}
+                                                onRemoveChip={handleCertRemoveChip}
+                                                mergedMap={simultaneous ? mergedCursoMap : null}
+                                                advertenciasMap={avisosData.porId}
+                                                blockId={block.id}
+                                                onOpenOptimizer={setOptimizerTarget}
+                                            />
+                                        );
+                                    } else if (block.type === 'vacation') {
+                                        el = (
+                                            <VacationBlock
+                                                key={block.id}
+                                                vacNum={block.vacNum}
+                                                courses={courseObjs}
+                                                onDrop={handleCertDrop}
+                                                onRemoveChip={handleCertRemoveChip}
+                                                mergedMap={simultaneous ? mergedCursoMap : null}
+                                                onToggle={handleCertToggleVacation}
+                                                advertenciasMap={avisosData.porId}
+                                                blockId={block.id}
+                                                magTotales={avisosData.vacaciones.get(block.id)}
+                                                onOpenOptimizer={setOptimizerTarget}
+                                            />
+                                        );
+                                    } else if (block.type === 'vacation_hidden') {
+                                        el = (
+                                            <div key={block.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 0.5rem', flexShrink: 0 }}>
+                                                <button
+                                                    className="planner-add-semester"
+                                                    style={{ padding: '0.3rem 0.5rem', fontSize: '0.75rem', height: 'fit-content' }}
+                                                    onClick={() => handleCertToggleVacation(block.vacNum)}
+                                                    title={`Agregar Vacaciones ${block.vacNum}`}
+                                                >
+                                                    <Plus size={14} /> Vac
+                                                </button>
+                                            </div>
+                                        );
+                                    }
+
+                                    const isYearEnd = block.type === 'vacation' || block.type === 'vacation_hidden';
+                                    const isLastBlock = idx === certFutureBlocks.length - 1;
+                                    if (isYearEnd && !isLastBlock) {
+                                        return (
+                                            <div key={`year-group-cert-${block.id}`} className="planner-year-group">
+                                                {el}
+                                                <div className="planner-year-separator" title={`Fin del año ${block.vacNum}`} />
+                                            </div>
+                                        );
+                                    }
+                                    return el;
+                                })}
+                                <button
+                                    className="planner-add-semester"
+                                    onClick={handleCertAddSemester}
+                                >
+                                    <Plus size={18} />
+                                    <span>Semestre {certSummary.semCount + certFuture.extraSemesters + 1}</span>
+                                </button>
+                                {certFuture.extraSemesters > 0 && (
+                                    <button
+                                        className="planner-add-semester planner-remove-semester"
+                                        onClick={handleCertRemoveSemester}
+                                        title="Quitar el último semestre"
+                                    >
+                                        <X size={18} />
+                                        <span>Quitar semestre</span>
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+                    )}
                     {lines.map(line => {
                         const credits = lineCredits(line);
                         const lineSemesterCount = line.semesterCount || INITIAL_SEMESTERS;
@@ -1079,7 +1613,7 @@ export default function Planner({ currentPensum, openHelp }) {
                                         )}
                                     </div>
                                 </div>
-                                <div className="planner-blocks-row">
+                                <div className="planner-blocks-row justify-start">
                                     {lineBlocks.map((block, idx) => {
                                         const courseIds = line.plan[block.id] || [];
                                         const resolveMap = simultaneous ? mergedCursoMap : cursoMap;
@@ -1231,7 +1765,7 @@ export default function Planner({ currentPensum, openHelp }) {
                                 const text = encodeURIComponent('¡Hola! Te comparto mi planificación de cursos en PEMTREE. Ábrela directamente aquí: ' + currentShareLink);
                                 window.open('https://api.whatsapp.com/send?text=' + text, '_blank');
                             }}
-                            className="flex items-center gap-3 p-3.5 rounded-lg border border-[#25D366]/40 bg-[#25D366]/10 dark:bg-[#25D366]/15 hover:bg-[#25D366]/20 transition cursor-pointer text-left"
+                            className="flex items-center gap-3 p-3.5 rounded-lg bg-[#25D366]/10 dark:bg-[#25D366]/15 hover:bg-[#25D366]/20 transition cursor-pointer text-left"
                         >
                             <div className="p-2 rounded-full bg-[#25D366] text-white shrink-0">
                                 <MessageCircle size={20} />
@@ -1250,7 +1784,7 @@ export default function Planner({ currentPensum, openHelp }) {
                                 const body = encodeURIComponent('¡Hola!\n\nTe comparto mi planificación universitaria de cursos en PEMTREE. Puedes abrirla directamente en este enlace:\n\n' + currentShareLink);
                                 window.location.href = 'mailto:?subject=' + subject + '&body=' + body;
                             }}
-                            className="flex items-center gap-3 p-3.5 rounded-lg border border-[#3B6988]/40 bg-[#3B6988]/10 dark:bg-[#6BA3C8]/15 hover:bg-[#3B6988]/20 transition cursor-pointer text-left"
+                            className="flex items-center gap-3 p-3.5 rounded-lg bg-[#3B6988]/10 dark:bg-[#6BA3C8]/15 hover:bg-[#3B6988]/20 transition cursor-pointer text-left"
                         >
                             <div className="p-2 rounded-full bg-[#3B6988] dark:bg-[#6BA3C8] text-white shrink-0">
                                 <Mail size={20} />
@@ -1272,7 +1806,7 @@ export default function Planner({ currentPensum, openHelp }) {
                                 type="text"
                                 readOnly
                                 value={currentShareLink}
-                                className="flex-1 px-3 py-2 text-xs border rounded-md bg-slate-50 dark:bg-[#1C2636] border-slate-300 dark:border-[#3E4C5E] text-slate-600 dark:text-slate-300 select-all font-mono truncate"
+                                className="flex-1 px-3 py-2 text-xs border-0 rounded-md bg-slate-50 dark:bg-[#1C2636] text-slate-600 dark:text-slate-300 select-all font-mono truncate"
                                 onClick={e => e.target.select()}
                             />
                             <button
@@ -1292,7 +1826,7 @@ export default function Planner({ currentPensum, openHelp }) {
                     </div>
 
                     {/* Descargar JSON */}
-                    <div className="border-t border-slate-200 dark:border-slate-700 pt-4 mt-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <div className="pt-4 mt-4 flex flex-col sm:flex-row items-center justify-between gap-3">
                         <div className="text-xs text-slate-600 dark:text-slate-300">
                             ¿O prefieres guardar un archivo físico de respaldo?
                         </div>
@@ -1316,7 +1850,7 @@ export default function Planner({ currentPensum, openHelp }) {
             >
                 {sharedPlanData ? (
                     <div className="text-sm text-[#172B4D] dark:text-[#CBD5E1] space-y-4">
-                        <div className="p-4 rounded-lg bg-[#E6EFF5] dark:bg-[#1A2B38] border border-[#3B6988]/30">
+                        <div className="p-4 rounded-lg bg-[#E6EFF5] dark:bg-[#1A2B38]">
                             <h4 className="font-bold text-sm text-[#3B6988] dark:text-[#6BA3C8] flex items-center gap-2 mb-1">
                                 <Check size={18} /> Planificación encontrada lista para importar
                             </h4>
@@ -1353,7 +1887,7 @@ export default function Planner({ currentPensum, openHelp }) {
                             <label className="block text-xs font-bold text-[#172B4D] dark:text-slate-300 mb-2">
                                 1. Selecciona un archivo (.json) descargado previamente:
                             </label>
-                            <label className="flex flex-col items-center justify-center border-2 border-dashed border-[#CBD5E1] dark:border-[#3E4C5E] rounded-lg p-6 cursor-pointer hover:bg-slate-50 dark:hover:bg-[#1C2636] transition-colors">
+                            <label className="flex flex-col items-center justify-center rounded-lg p-6 cursor-pointer bg-slate-50/70 dark:bg-[#1C2636]/70 hover:bg-slate-100 dark:hover:bg-[#1C2636] transition-colors">
                                 <Upload size={28} className="text-[#3B6988] dark:text-[#6BA3C8] mb-2" />
                                 <span className="text-xs sm:text-sm font-bold text-[#172B4D] dark:text-slate-200 text-center">Haz clic para buscar o arrastra tu archivo JSON</span>
                                 <span className="text-[0.68rem] text-slate-500 mt-1">Archivo exportado desde PEMTREE</span>
@@ -1381,7 +1915,7 @@ export default function Planner({ currentPensum, openHelp }) {
                         </div>
 
                         {/* Pegar código o link */}
-                        <div className="border-t border-slate-200 dark:border-slate-700 pt-4">
+                        <div className="pt-4">
                             <label className="block text-xs font-bold text-[#172B4D] dark:text-slate-300 mb-1.5">
                                 2. ¿Recibiste un enlace o código largo? Pégalo aquí:
                             </label>
@@ -1391,7 +1925,7 @@ export default function Planner({ currentPensum, openHelp }) {
                                     placeholder="Pega el enlace https://... o código aquí..."
                                     value={pastedCodeInput}
                                     onChange={e => setPastedCodeInput(e.target.value)}
-                                    className="flex-1 px-3 py-2 text-xs border rounded-md bg-white dark:bg-[#1C2636] border-slate-300 dark:border-[#3E4C5E] text-slate-800 dark:text-slate-100 font-mono truncate"
+                                    className="flex-1 px-3 py-2 text-xs border-0 rounded-md bg-slate-50 dark:bg-[#1C2636] text-slate-800 dark:text-slate-100 font-mono truncate"
                                 />
                                 <button
                                     type="button"

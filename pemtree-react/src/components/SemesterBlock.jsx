@@ -17,7 +17,7 @@ const ORDINAL_SEMESTERS = [
     'DUODÉCIMO',
 ];
 
-export default function SemesterBlock({ semesterNum, courses, maxCredits, suficiencias, onDrop, onRemoveChip, onToggleSuficiencia, mergedMap, advertenciasMap, blockId, onOpenOptimizer }) {
+export default function SemesterBlock({ semesterNum, courses, maxCredits, suficiencias = [], onDrop, onRemoveChip, onToggleSuficiencia, mergedMap, advertenciasMap, blockId, onOpenOptimizer, readOnly = false, periodBadge = null }) {
     const regularCourses = courses.filter(c => !suficiencias.includes(c.id));
     const suficienciaCourses = courses.filter(c => suficiencias.includes(c.id));
     const totalCredits = courses.reduce((sum, c) => sum + (c.creditos || 0), 0);
@@ -30,15 +30,15 @@ export default function SemesterBlock({ semesterNum, courses, maxCredits, sufici
     return (
         <div
             className={`planner-block planner-block-semester ${isOver ? 'planner-block-over-limit' : ''} ${isNear ? 'planner-block-near-limit' : ''}`}
-            data-block-id={`sem-${semesterNum}`}
-            onDragOver={(e) => { e.preventDefault(); e.currentTarget.classList.add('planner-block-over'); }}
-            onDragLeave={(e) => { e.currentTarget.classList.remove('planner-block-over'); }}
-            onDrop={(e) => {
+            data-block-id={blockId || `sem-${semesterNum}`}
+            onDragOver={readOnly ? undefined : (e) => { e.preventDefault(); e.currentTarget.classList.add('planner-block-over'); }}
+            onDragLeave={readOnly ? undefined : (e) => { e.currentTarget.classList.remove('planner-block-over'); }}
+            onDrop={readOnly ? undefined : (e) => {
                 e.preventDefault();
                 e.currentTarget.classList.remove('planner-block-over');
                 const courseId = parseInt(e.dataTransfer.getData('courseId'), 10);
                 const sourceBlock = e.dataTransfer.getData('sourceBlock');
-                if (!isNaN(courseId)) onDrop(courseId, `sem-${semesterNum}`, sourceBlock);
+                if (!isNaN(courseId) && onDrop) onDrop(courseId, `sem-${semesterNum}`, sourceBlock);
             }}
         >
             <div className="planner-block-header planner-block-header-semester">
@@ -53,8 +53,11 @@ export default function SemesterBlock({ semesterNum, courses, maxCredits, sufici
                             <small>SEMESTRE</small>
                         </div>
                         <div className="flex items-center gap-1.5">
+                            {periodBadge && (
+                                <span className="text-[10px] font-bold opacity-65">{periodBadge}</span>
+                            )}
                             <span className={`planner-block-credits ${isOver ? 'planner-credits-over' : isNear ? 'planner-credits-near' : ''}`}>
-                                {totalCredits}/{maxCredits} cr
+                                {readOnly ? `${totalCredits} cr` : `${totalCredits}/${maxCredits} cr`}
                             </span>
                             {onOpenOptimizer && (
                                 <button
@@ -84,16 +87,17 @@ export default function SemesterBlock({ semesterNum, courses, maxCredits, sufici
                 />
             </div>
             <div className="planner-block-body">
-                {courses.length === 0 && (
+                {courses.length === 0 && !readOnly && (
                     <div className="planner-block-empty">Arrastra aquí</div>
                 )}
                 {regularCourses.map(curso => (
                         <CourseChip
                             key={curso.id}
                             curso={curso}
-                            onRemove={onRemoveChip}
-                            onToggleSuficiencia={onToggleSuficiencia ? () => onToggleSuficiencia(curso.id, semesterNum) : undefined}
-                            sourceBlock={`sem-${semesterNum}`}
+                            readOnly={readOnly}
+                            onRemove={readOnly ? undefined : onRemoveChip}
+                            onToggleSuficiencia={readOnly || !onToggleSuficiencia ? undefined : () => onToggleSuficiencia(curso.id, semesterNum)}
+                            sourceBlock={blockId || `sem-${semesterNum}`}
                             mergedMap={mergedMap}
                             advertencias={advertenciasMap ? advertenciasMap.get(`${blockId}:${curso.id}`) : undefined}
                         />
