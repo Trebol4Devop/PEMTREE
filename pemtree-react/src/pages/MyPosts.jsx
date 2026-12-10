@@ -142,7 +142,7 @@ export default function MyPosts() {
     };
 
     const handleLogout = async () => {
-        if (supabase) await supabase.auth.signOut();
+        if (supabase) await supabase.auth.signOut({ scope: 'local' });
         setUser(null);
     };
 

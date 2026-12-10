@@ -24,7 +24,7 @@ export default function AuthCallback() {
                 console.error('Error procesando callback de autenticación:', err);
                 if (!isMounted) return;
                 setStatus('error');
-                setErrorMessage(err.message || 'No se pudo completar la sincronización de sesión.');
+                setErrorMessage('No se pudo completar el inicio de sesión. Por favor intenta de nuevo.');
             }
         }
 
@@ -37,7 +37,7 @@ export default function AuthCallback() {
 
     return (
         <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
-            <div className="max-w-md w-full p-8 rounded-2xl bg-[#FAFBFC] dark:bg-[#151D2A] border border-[#DFE1E6] dark:border-[#3E4C5E] shadow-sm flex flex-col items-center gap-4">
+            <div className="max-w-md w-full p-8 rounded-2xl bg-[#FAFBFC] dark:bg-[#151D2A] shadow-sm flex flex-col items-center gap-4">
                 {status === 'loading' && (
                     <>
                         <Loader2 className="w-10 h-10 text-[#3B6988] dark:text-[#6BA3C8] animate-spin" />
@@ -68,13 +68,13 @@ export default function AuthCallback() {
                         <h2 className="text-lg font-bold text-[#172B4D] dark:text-slate-100">
                             No se pudo iniciar sesión
                         </h2>
-                        <p className="text-xs text-[#BF2600] dark:text-[#FF6369] bg-[#FFEBE6] dark:bg-[#450A0A]/50 p-3 rounded-lg border border-red-200 dark:border-[#FF6369]/30">
+                        <p className="text-xs text-[#BF2600] dark:text-[#FF6369] bg-[#FFEBE6] dark:bg-[#450A0A]/50 p-3 rounded-lg">
                             {errorMessage}
                         </p>
                         <button
                             type="button"
                             onClick={() => navigate('/', { replace: true })}
-                            className="mt-2 text-xs font-semibold px-4 py-2 rounded-lg bg-[#3B6988] hover:bg-[#2C526B] text-white transition-colors cursor-pointer"
+                            className="mt-2 text-xs font-semibold px-4 py-2 rounded-lg border-0 bg-[#3B6988] hover:bg-[#2C526B] text-white transition-colors cursor-pointer"
                         >
                             Regresar a PEMTREE
                         </button>
