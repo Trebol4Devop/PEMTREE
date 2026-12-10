@@ -1774,8 +1774,8 @@ html.dark .planner-vac-mag-warning {
 
 .planner-chip-suf-toggle {
     position: absolute;
-    top: 2px;
-    left: 2px;
+    bottom: 2px;
+    right: 2px;
     width: 18px;
     height: 18px;
     display: flex;

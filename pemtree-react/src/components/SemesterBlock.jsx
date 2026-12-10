@@ -96,7 +96,7 @@ export default function SemesterBlock({ semesterNum, courses, maxCredits, sufici
                             curso={curso}
                             readOnly={readOnly}
                             onRemove={readOnly ? undefined : onRemoveChip}
-                            onToggleSuficiencia={readOnly || !onToggleSuficiencia ? undefined : () => onToggleSuficiencia(curso.id, semesterNum)}
+                            onToggleSuficiencia={onToggleSuficiencia ? () => onToggleSuficiencia(curso.id, semesterNum) : undefined}
                             sourceBlock={blockId || `sem-${semesterNum}`}
                             mergedMap={mergedMap}
                             advertencias={advertenciasMap ? advertenciasMap.get(`${blockId}:${curso.id}`) : undefined}
