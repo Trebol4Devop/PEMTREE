@@ -1,17 +1,34 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { X, Menu, Sun, Moon, Coffee, CircleUserRound } from 'lucide-react';
+import { X, Menu, Sun, Moon, CircleUserRound } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { cargarCatalogo, getCarreraDePensum, getPensumInfo } from '../modules/data/catalogo';
 import { getPensumKey, STARTUP_LOADED_PENSUM } from '../modules/data/cursos';
+import { StorageManager } from '../modules/storage/StorageManager';
+import { CERTIFICADO_UPDATED_EVENT, cargarCertificado } from '../modules/data/certificado';
 import AuthModal from './AuthModal';
+import CertificadoModal from './CertificadoModal';
 
 export default function Navbar({ isDarkMode, onToggleTheme }) {
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const [authModalOpen, setAuthModalOpen] = useState(false);
+    const [certModalOpen, setCertModalOpen] = useState(false);
+    const [certificado, setCertificado] = useState(() => cargarCertificado());
     const [user, setUser] = useState(null);
     const [carreraTitulo, setCarreraTitulo] = useState('');
     const [carreraColor, setCarreraColor] = useState('');
+    const storageManagerMemo = useMemo(() => new StorageManager(), []);
+
+    useEffect(() => {
+        const onCertUpdated = (e) => setCertificado(e?.detail ?? cargarCertificado());
+        const onPensumReady = () => setCertificado(cargarCertificado());
+        window.addEventListener(CERTIFICADO_UPDATED_EVENT, onCertUpdated);
+        window.addEventListener('pemtree-pensum-ready', onPensumReady);
+        return () => {
+            window.removeEventListener(CERTIFICADO_UPDATED_EVENT, onCertUpdated);
+            window.removeEventListener('pemtree-pensum-ready', onPensumReady);
+        };
+    }, []);
 
     useEffect(() => {
         if (!isSupabaseConfigured || !supabase) return;
@@ -26,8 +43,13 @@ export default function Navbar({ isDarkMode, onToggleTheme }) {
 
     useEffect(() => {
         const handleOpenAuth = () => setAuthModalOpen(true);
+        const handleOpenCert = () => setCertModalOpen(true);
         window.addEventListener('pemtree-open-auth-modal', handleOpenAuth);
-        return () => window.removeEventListener('pemtree-open-auth-modal', handleOpenAuth);
+        window.addEventListener('pemtree-open-cert-modal', handleOpenCert);
+        return () => {
+            window.removeEventListener('pemtree-open-auth-modal', handleOpenAuth);
+            window.removeEventListener('pemtree-open-cert-modal', handleOpenCert);
+        };
     }, []);
 
     const location = useLocation();
@@ -116,29 +138,6 @@ export default function Navbar({ isDarkMode, onToggleTheme }) {
             )}
 
             <div className="flex items-center gap-1 sm:gap-1.5 lg:gap-2 shrink-0">
-                <a
-                    href="https://buymeacoffee.com/trebol4devop"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-1 px-2 py-1 rounded-lg bg-transparent text-[#172B4D] dark:text-slate-300 hover:text-[#3B6988] dark:hover:text-[#6BA3C8] border-0 text-[0.65rem] sm:text-xs font-semibold no-underline transition-transform duration-150 active:scale-[0.96]"
-                    title="Donar con Buy Me a Coffee"
-                >
-                    <Coffee size={12} className="text-[#5E6C84] dark:text-slate-400 shrink-0" />
-                    <span className="hidden md:inline">Coffee</span>
-                </a>
-                <a
-                    href="https://www.paypal.com/paypalme/TrebolDevop"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-1 px-2 py-1 rounded-lg bg-transparent text-[#172B4D] dark:text-slate-300 hover:text-[#3B6988] dark:hover:text-[#6BA3C8] border-0 text-[0.65rem] sm:text-xs font-semibold no-underline transition-transform duration-150 active:scale-[0.96]"
-                    title="Donar con PayPal"
-                >
-                    <svg className="w-3 h-3 fill-[#5E6C84] dark:fill-slate-400 shrink-0" viewBox="0 0 24 24">
-                        <path d="M7.076 21.337H2.47a.641.641 0 0 1-.633-.74L4.944 3.72a.641.641 0 0 1 .632-.54H11.2c2.478 0 4.414.53 5.753 1.577 1.343 1.049 1.954 2.651 1.819 4.763-.15 2.34-1.123 4.184-2.894 5.483-1.768 1.298-4.148 1.956-7.074 1.956H7.818l-.742 4.378z"/>
-                    </svg>
-                    <span className="hidden md:inline">PayPal</span>
-                </a>
-
                 <button
                     onClick={onToggleTheme}
                     className="p-1 sm:p-1.5 rounded-full cursor-pointer border-none bg-transparent flex items-center justify-center text-[#5E6C84] dark:text-slate-300 hover:opacity-80 transition-transform duration-150 active:scale-[0.96]"
@@ -195,32 +194,17 @@ export default function Navbar({ isDarkMode, onToggleTheme }) {
                         <span>{user ? 'Mi Cuenta (Recomendaciones)' : 'Iniciar sesión / Recomendaciones'}</span>
                         {user && <span className="w-2 h-2 rounded-full bg-[#4A7C6A] dark:bg-[#6BA892]" />}
                     </button>
-                    <div className="border-t border-[#DFE1E6] dark:border-[#3E4C5E] my-1 pt-2 px-1 flex items-center gap-1.5">
-                        <a
-                            href="https://buymeacoffee.com/trebol4devop"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded bg-transparent text-[#172B4D] dark:text-slate-200 hover:text-[#3B6988] dark:hover:text-[#6BA3C8] border-0 text-xs font-semibold no-underline"
-                        >
-                            <Coffee size={13} className="text-[#5E6C84] dark:text-slate-400 shrink-0" />
-                            <span>Buy Me a Coffee</span>
-                        </a>
-                        <a
-                            href="https://www.paypal.com/paypalme/TrebolDevop"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded bg-transparent text-[#172B4D] dark:text-slate-200 hover:text-[#3B6988] dark:hover:text-[#6BA3C8] border-0 text-xs font-semibold no-underline"
-                        >
-                            <svg className="w-3 h-3 fill-[#5E6C84] dark:fill-slate-400 shrink-0" viewBox="0 0 24 24">
-                                <path d="M7.076 21.337H2.47a.641.641 0 0 1-.633-.74L4.944 3.72a.641.641 0 0 1 .632-.54H11.2c2.478 0 4.414.53 5.753 1.577 1.343 1.049 1.954 2.651 1.819 4.763-.15 2.34-1.123 4.184-2.894 5.483-1.768 1.298-4.148 1.956-7.074 1.956H7.818l-.742 4.378z"/>
-                            </svg>
-                            <span>PayPal</span>
-                        </a>
-                    </div>
                 </div>
             )}
         </nav>
         <AuthModal isOpen={authModalOpen} onClose={() => setAuthModalOpen(false)} />
+        <CertificadoModal
+            isOpen={certModalOpen}
+            onClose={() => setCertModalOpen(false)}
+            certificado={certificado}
+            storageManager={storageManagerMemo}
+            onCertificadoChange={(nextCert) => setCertificado(nextCert)}
+        />
         </>
     );
 }
