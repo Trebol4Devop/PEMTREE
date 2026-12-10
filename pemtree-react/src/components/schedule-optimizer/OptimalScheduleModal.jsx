@@ -453,7 +453,7 @@ export default function OptimalScheduleModal({
                     <div className="space-y-4">
                         {/* Selector de cursos (cuando se abre desde el Armador de Horarios) */}
                         {allowCourseSelection && (
-                            <div className="space-y-2 p-3 rounded-xl bg-[#F4F5F7] dark:bg-[#232F3E] border border-[#DFE1E6] dark:border-[#3E4C5E]">
+                            <div className="space-y-2 p-3 rounded-xl bg-[#F4F5F7] dark:bg-[#232F3E]">
                                 <div className="flex items-center justify-between gap-2">
                                     <label className="font-bold text-xs sm:text-sm text-[#172B4D] dark:text-slate-200">
                                         Cursos a programar
@@ -474,7 +474,7 @@ export default function OptimalScheduleModal({
                                         {selectedCodes.map(code => (
                                             <span
                                                 key={code}
-                                                className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-full text-xs font-semibold bg-white dark:bg-[#1C2636] text-[#172B4D] dark:text-slate-100 border border-[#DFE1E6] dark:border-[#3E4C5E]"
+                                                className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-full text-xs font-semibold bg-white dark:bg-[#1C2636] text-[#172B4D] dark:text-slate-100"
                                             >
                                                 <span className="text-[#3B6988] dark:text-[#6BA3C8] font-bold">{code}</span>
                                                 <span className="max-w-[180px] truncate">{courseNameByCode.get(code) || code}</span>
@@ -502,12 +502,12 @@ export default function OptimalScheduleModal({
                                         value={courseQuery}
                                         onChange={e => setCourseQuery(e.target.value)}
                                         placeholder="Buscar curso por código o nombre para agregar..."
-                                        className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg bg-white dark:bg-[#1C2636] text-[#172B4D] dark:text-slate-100 border border-[#DFE1E6] dark:border-[#3E4C5E] focus:outline-none focus:ring-2 focus:ring-[#3B6988]/30 dark:focus:ring-[#6BA3C8]/30"
+                                        className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg bg-white dark:bg-[#1C2636] text-[#172B4D] dark:text-slate-100 border-0 focus:outline-none focus:ring-2 focus:ring-[#3B6988]/30 dark:focus:ring-[#6BA3C8]/30"
                                     />
                                 </div>
 
                                 {filteredAvailableCourses.length > 0 ? (
-                                    <div className="max-h-32 overflow-y-auto optimizer-course-scroll rounded-lg border border-[#DFE1E6] dark:border-[#3E4C5E] bg-white dark:bg-[#1C2636] divide-y divide-[#DFE1E6]/60 dark:divide-[#3E4C5E]/60">
+                                    <div className="max-h-32 overflow-y-auto optimizer-course-scroll rounded-lg bg-white dark:bg-[#1C2636]">
                                         {filteredAvailableCourses.map(c => (
                                             <button
                                                 key={c.codigo}
