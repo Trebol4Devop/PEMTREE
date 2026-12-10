@@ -12,13 +12,15 @@ import {
     BookOpen,
     ExternalLink,
     ThumbsUp,
-    RefreshCw
+    RefreshCw,
+    Award
 } from 'lucide-react';
 import Seo from '../components/seo/Seo';
 import HelpButton from '../components/onboarding/HelpButton';
 import { Card, Button } from '../components/ui';
 import { useScreenWelcome } from '../context/OnboardingContext';
 import { prepararRecuento, buildRecuento } from '../modules/data/recuento';
+import { CERTIFICADO_UPDATED_EVENT } from '../modules/data/certificado';
 import { fetchGruposSugeridos, fetchMensajeDestacado } from '../lib/recuentoCommunity';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 
@@ -126,6 +128,14 @@ export default function Recuento() {
     const [data, setData] = useState(null);
     const [error, setError] = useState(null);
     const [retryCount, setRetryCount] = useState(0);
+
+    useEffect(() => {
+        const onCertUpdated = () => {
+            setRetryCount(c => c + 1);
+        };
+        window.addEventListener(CERTIFICADO_UPDATED_EVENT, onCertUpdated);
+        return () => window.removeEventListener(CERTIFICADO_UPDATED_EVENT, onCertUpdated);
+    }, []);
     const [filtroSemestre, setFiltroSemestre] = useState('obligatorios');
     const [horarioPeriodoFiltro, setHorarioPeriodoFiltro] = useState(null);
     const [activeTab, setActiveTab] = useState('avance');
@@ -439,6 +449,12 @@ export default function Recuento() {
                                 <span className="text-base sm:text-lg font-bold text-[#172B4D] dark:text-slate-100">
                                     {progreso.creditosAprobados} de {progreso.totalCreditos} créditos
                                 </span>
+                                {data.certificado?.existe && data.certificado.promedio !== null && data.certificado.promedio !== undefined && (
+                                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#5E6C84] dark:text-slate-400">
+                                        <Award size={13} />
+                                        Promedio actual: {data.certificado.promedio}
+                                    </span>
+                                )}
                                 {plan.simultanea && (
                                     <span className="text-xs font-semibold text-[#5E6C84] dark:text-slate-400">
                                         Carrera simultánea
