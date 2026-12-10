@@ -58,18 +58,16 @@ export const handleCommunityAuthCallback = async () => {
     const refreshToken = hashParams.get('refresh_token') || searchParams.get('refresh_token');
     const errorDescription = hashParams.get('error_description') || searchParams.get('error_description');
 
-    // 1. Verificar si la comunidad reportó un error o canceló el consentimiento
-    if (errorDescription) {
-        throw new Error(decodeURIComponent(errorDescription));
+    // 1. Validar siempre el state anti-CSRF antes de procesar la respuesta
+    const savedState = sessionStorage.getItem('pemtree_auth_state');
+    sessionStorage.removeItem('pemtree_auth_state');
+    if (!savedState || !state || state !== savedState) {
+        throw new Error('Validación de seguridad fallida (State mismatch). Por favor intenta de nuevo.');
     }
 
-    // 2. Validar State Anti-CSRF si venía presente
-    const savedState = sessionStorage.getItem('pemtree_auth_state');
-    if (savedState) {
-        sessionStorage.removeItem('pemtree_auth_state');
-        if (state !== savedState) {
-            throw new Error('Validación de seguridad fallida (State mismatch). Por favor intenta de nuevo.');
-        }
+    // 2. Verificar si la comunidad reportó un error o canceló el consentimiento
+    if (errorDescription) {
+        throw new Error(decodeURIComponent(errorDescription));
     }
 
     let session;
