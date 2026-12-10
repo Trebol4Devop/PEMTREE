@@ -22,6 +22,12 @@ import {
     totalMagistralVacaciones,
     tipoPeriodoDeBloque
 } from './plannerWarnings';
+import {
+    agruparCursosCertificadoPorPeriodo,
+    cargarCertificado,
+    getCertificadoCodigosSet,
+    normalizarCodigoCurso
+} from './certificado';
 
 /**
  * Prepara el entorno cargando el catálogo y el pensum actual o guardado.
@@ -225,6 +231,9 @@ export function buildRecuento({ catalogo, cursos = [], cursoMap = new Map(), pen
     }
 
     const idiomaEquivalencia = localStorage.getItem('pemtree_idioma_equivalencia') === 'true';
+    const certificado = cargarCertificado();
+    const certCodigosSet = getCertificadoCodigosSet(certificado);
+    const usaCertificado = Boolean(certificado && certCodigosSet.size > 0);
 
     let totalCreditos = 0;
     let creditosAprobados = 0;
@@ -284,7 +293,9 @@ export function buildRecuento({ catalogo, cursos = [], cursoMap = new Map(), pen
         }
 
         const estado = estadoPorId.get(c.id);
-        const isCompletado = Boolean(estado?.completado);
+        const isCompletado = usaCertificado
+            ? certCodigosSet.has(normalizarCodigoCurso(c.codigo))
+            : Boolean(estado?.completado);
         const isAprobado = isCompletado || (idiomaEquivalencia && Boolean(c.esIdiomaTecnico));
         const isCursando = !isAprobado && Boolean(estado?.cursando);
 
@@ -616,6 +627,7 @@ export function buildRecuento({ catalogo, cursos = [], cursoMap = new Map(), pen
         },
         progreso: {
             idiomaEquivalencia,
+            usaCertificado,
             totalCreditos,
             creditosAprobados,
             creditosEnCurso,
@@ -629,6 +641,16 @@ export function buildRecuento({ catalogo, cursos = [], cursoMap = new Map(), pen
             optativos,
             porSemestre
         },
+        certificado: certificado ? {
+            existe: true,
+            promedio: certificado.promedio,
+            creditosAprobados: certificado.creditosAprobados,
+            creditosTotal: certificado.creditosTotal,
+            fechaEmision: certificado.fechaEmision,
+            fechaCarga: certificado.fechaCarga,
+            cursosCount: certificado.cursos.length,
+            porPeriodo: agruparCursosCertificadoPorPeriodo(certificado)
+        } : { existe: false },
         plan: {
             existe,
             actualizadoEl,
