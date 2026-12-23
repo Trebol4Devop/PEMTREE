@@ -7,23 +7,17 @@ import {
   Network,
   Grid3x3,
   Calendar,
-  MessageSquare,
   Users,
   MousePointerClick,
   Eye,
   Route,
-  Shield,
   Sparkles,
   Clock,
-  Search,
   ZoomIn,
   CheckCircle2,
   Lock,
   Share2,
   ThumbsUp,
-  Ban,
-  Filter,
-  Hand,
   GraduationCap,
   ListChecks,
   CalendarCheck,
@@ -35,8 +29,6 @@ export const SCREEN_KEYS = {
   PLANIFICADOR: 'planificador',
   HORARIOS: 'horarios',
   RECUENTO: 'recuento',
-  FORO: 'foro',
-  GRUPOS: 'grupos',
 };
 
 export const OPTIMAL_SCHEDULE_TUTORIAL_STEP = 6;
@@ -226,86 +218,6 @@ export const SCREENS = {
     ],
   },
 
-  foro: {
-    key: 'foro',
-    titulo: 'Foro',
-    descripcionCorta: 'Comunidad anónima para conversar entre estudiantes.',
-    pasos: [
-      {
-        icon: MessageSquare,
-        titulo: '¿Qué es?',
-        descripcion:
-          'El Foro es una comunidad anónima donde puedes publicar, comentar y responder usando tu alias. ' +
-          'También puedes dar "me gusta" a las publicaciones.',
-      },
-      {
-        icon: Hand,
-        titulo: 'Cómo usarlo',
-        descripcion:
-          'Elige un alias al entrar (se guarda en tu dispositivo) y publica con respeto. Puedes reportar ' +
-          'contenido inapropiado.',
-      },
-      {
-        icon: Shield,
-        titulo: 'Reglas de la comunidad ',
-        tema: true,
-        descripcion:
-          'El contenido pasa por moderación automática: lo inapropiado se oculta del público. Solo el autor y ' +
-          'los moderadores pueden ver el contenido bloqueado.',
-      },
-      {
-        icon: Ban,
-        titulo: 'Anonimato y moderación',
-        tema: true,
-        descripcion:
-          'Tu alias es tu identidad pública; tu usuario real nunca se muestra. Los moderadores aplican las ' +
-          'reglas de convivencia y pueden ocultar o eliminar contenido.',
-      },
-    ],
-  },
-
-  grupos: {
-    key: 'grupos',
-    titulo: 'Grupos Estudiantiles',
-    descripcionCorta: 'Directorio de grupos de WhatsApp por carrera y año.',
-    pasos: [
-      {
-        icon: Users,
-        titulo: '¿Qué es?',
-        descripcion:
-          'Esta sección reúne los grupos de WhatsApp de estudiantes por carrera y año de ingreso, para que ' +
-          'encuentres tu comunidad.',
-      },
-      {
-        icon: Search,
-        titulo: 'Cómo usarlo',
-        descripcion:
-          'Busca tu carrera y tu promoción, y usa el enlace para unirte. Puedes dar "me gusta" (upvote) a los ' +
-          'grupos que te sirvan.',
-      },
-      {
-        icon: Shield,
-        titulo: 'Reglas de la comunidad ',
-        tema: true,
-        descripcion:
-          'Los grupos y sus enlaces pasan por moderación: el contenido inapropiado se oculta y los grupos se ' +
-          'limpian automáticamente según fechas definidas.',
-      },
-      {
-        icon: Filter,
-        titulo: 'Reportar',
-        descripcion:
-          'Si un enlace es inválido o el grupo no corresponde, puedes reportarlo para que un moderador lo revise.',
-      },
-      {
-        icon: ThumbsUp,
-        titulo: 'Votar',
-        descripcion:
-          'Los grupos con más "me gusta" suben en el listado, así ayudas a que otros estudiantes encuentren ' +
-          'los grupos más activos.',
-      },
-    ],
-  },
   recuento: {
     key: 'recuento',
     titulo: 'Recuento académico',
