@@ -1,8 +1,4 @@
-import * as pdfjsLib from 'pdfjs-dist';
-import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { getPensumKey } from './cursos.js';
-
-pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 const CERT_KEY_PREFIX = 'pemtree_certificado';
 const MODE_KEY_PREFIX = 'pemtree_visualizador_modo';
@@ -173,6 +169,12 @@ function agruparLineasPagina(textItems) {
  * No guarda ni retorna datos personales (nombre, CUI, carné).
  */
 export async function extraerCertificadoDesdePDF(file) {
+    const [pdfjsLib, pdfWorkerMod] = await Promise.all([
+        import('pdfjs-dist'),
+        import('pdfjs-dist/build/pdf.worker.min.mjs?url')
+    ]);
+    pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerMod.default;
+
     const buffer = await file.arrayBuffer();
     const loadingTask = pdfjsLib.getDocument({ data: buffer });
     const pdf = await loadingTask.promise;

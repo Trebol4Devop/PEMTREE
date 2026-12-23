@@ -103,7 +103,7 @@ export class GraphManager {
         }
     }
 
-    async _fullRebuild(graphGroup) {
+    _fullRebuild(graphGroup) {
         const visibleCursos = this.cursos.filter(c => this.showOptional || c.obligatorio);
 
         if (this.viewMode === 'semester') {
@@ -126,19 +126,16 @@ export class GraphManager {
             });
         });
 
-        const nodePromises = visibleCursos.map(curso =>
-            this.nodeRenderer.dibujarNodo(
+        visibleCursos.forEach(curso => {
+            const group = this.nodeRenderer.dibujarNodo(
                 nodesFragment, curso, this.showCriticalPath, this.temaOscuro,
                 (c) => this.onNodeClick(c),
                 (c) => this.onNodeDoubleClick(c),
                 (c) => this.onNodeLongPress(c),
                 this.selectedNode
-            ).then(group => {
-                this.nodeElements.set(curso.id, group);
-            })
-        );
-
-        await Promise.all(nodePromises);
+            );
+            this.nodeElements.set(curso.id, group);
+        });
 
         graphGroup.appendChild(edgesFragment);
         graphGroup.appendChild(nodesFragment);

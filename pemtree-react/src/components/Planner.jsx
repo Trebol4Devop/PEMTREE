@@ -1,4 +1,5 @@
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import '../styles/planner.css';
+import { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
 import { Plus, X, BookOpen, Copy, Pencil, Trash2, Share2, Upload, Download, Check, MessageCircle, Mail, Lock } from 'lucide-react';
 import { cursos, cursoMap, getPensumKey, listAvailablePensums } from '../modules/data/cursos';
 import {
@@ -10,7 +11,7 @@ import {
 import { construirCursosDesdeCatalogo } from '../modules/data/importFromJSON';
 import { cargarCatalogo, cargarReputacion, getCarreraDePensum } from '../modules/data/catalogo';
 import { restoreScheduleBackup } from '../modules/schedule';
-import OptimalScheduleModal from './schedule-optimizer/OptimalScheduleModal';
+const OptimalScheduleModal = lazy(() => import('./schedule-optimizer/OptimalScheduleModal'));
 import { advertenciasDeCurso, horasMagistralesCurso, totalMagistralVacaciones, tipoPeriodoDeBloque } from '../modules/data/plannerWarnings';
 import CoursePool from './CoursePool';
 import SemesterBlock from './SemesterBlock';
@@ -2060,30 +2061,32 @@ export default function Planner({ currentPensum, openHelp }) {
             </Modal>
 
             {optimizerTarget && (
-                <OptimalScheduleModal
-                    isOpen={!!optimizerTarget}
-                    onClose={() => setOptimizerTarget(null)}
-                    bloque={{ tipo: optimizerTarget.tipo, numero: optimizerTarget.numero }}
-                    cursosObjetivo={(optimizerTarget.courses || []).map(c => String(c.codigo))}
-                    carreraIds={optimizerCarreraIds}
-                    pensumFile={currentPensum}
-                    promedio={promedio}
-                    simultaneous={simultaneous}
-                    onApplied={({ periodId, periodLabel }) => {
-                        setOptimizerTarget(null);
-                        addToast(`Horario óptimo aplicado en ${periodLabel}.`, 'success', {
-                            duration: 9000,
-                            action: {
-                                label: 'Deshacer',
-                                onClick: () => {
-                                    if (restoreScheduleBackup(periodId)) {
-                                        addToast(`Se restauró el horario anterior de ${periodLabel}.`, 'success');
-                                    }
+                <Suspense fallback={null}>
+                    <OptimalScheduleModal
+                        isOpen={!!optimizerTarget}
+                        onClose={() => setOptimizerTarget(null)}
+                        bloque={{ tipo: optimizerTarget.tipo, numero: optimizerTarget.numero }}
+                        cursosObjetivo={(optimizerTarget.courses || []).map(c => String(c.codigo))}
+                        carreraIds={optimizerCarreraIds}
+                        pensumFile={currentPensum}
+                        promedio={promedio}
+                        simultaneous={simultaneous}
+                        onApplied={({ periodId, periodLabel }) => {
+                            setOptimizerTarget(null);
+                            addToast(`Horario óptimo aplicado en ${periodLabel}.`, 'success', {
+                                duration: 9000,
+                                action: {
+                                    label: 'Deshacer',
+                                    onClick: () => {
+                                        if (restoreScheduleBackup(periodId)) {
+                                            addToast(`Se restauró el horario anterior de ${periodLabel}.`, 'success');
+                                        }
+                                    },
                                 },
-                            },
-                        });
-                    }}
-                />
+                            });
+                        }}
+                    />
+                </Suspense>
             )}
         </div>
     );

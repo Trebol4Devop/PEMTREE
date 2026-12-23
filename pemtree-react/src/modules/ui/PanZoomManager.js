@@ -16,6 +16,7 @@ export class PanZoomManager {
         this.container = null;
         this.graphGroup = null;
         this._lastTransform = '';
+        this._lastReportedZoom = null;
         this._bounds = null;
         this._pinching = false;
         this._pinchStartDist = 0;
@@ -118,7 +119,7 @@ export class PanZoomManager {
             this._scheduleTransform();
         };
 
-        container.addEventListener('mousedown', (e) => {
+        this._onMouseDown = (e) => {
             if(e.target.closest('.floating-card') || e.target.closest('.fade-in')) return;
             
             e.preventDefault();
@@ -127,9 +128,9 @@ export class PanZoomManager {
             this.startX = e.clientX - this.translateX;
             this.startY = e.clientY - this.translateY;
             window.addEventListener('mousemove', this._onMouseMove);
-        });
+        };
 
-        container.addEventListener('touchstart', (e) => {
+        this._onTouchStart = (e) => {
             if(e.target.closest('.floating-card') || e.target.closest('.fade-in')) return;
             if (e.touches.length === 2) {
                 this._pinching = true;
@@ -146,25 +147,23 @@ export class PanZoomManager {
                 this.startX = e.touches[0].clientX - this.translateX;
                 this.startY = e.touches[0].clientY - this.translateY;
             }
-        }, { passive: false });
+        };
 
-        window.addEventListener('mouseup', () => {
+        this._onMouseUp = () => {
             if (this.isDragging) {
                 this.isDragging = false;
                 if (this.container) this.container.classList.remove('is-panning');
                 window.removeEventListener('mousemove', this._onMouseMove);
             }
-        });
+        };
 
-        window.addEventListener('touchmove', this._onTouchMove, { passive: false });
-
-        window.addEventListener('touchend', () => {
+        this._onTouchEnd = () => {
             this.isDragging = false;
             this._pinching = false;
             if (this.container) this.container.classList.remove('is-panning');
-        });
+        };
 
-        container.addEventListener('wheel', (e) => {
+        this._onWheel = (e) => {
             if (e.ctrlKey || e.metaKey) {
                 e.preventDefault();
                 const rect = container.getBoundingClientRect();
@@ -190,7 +189,32 @@ export class PanZoomManager {
                 this._aplicarLimites();
                 this.actualizarTransform();
             }
-        }, { passive: false });
+        };
+
+        container.addEventListener('mousedown', this._onMouseDown);
+        container.addEventListener('touchstart', this._onTouchStart, { passive: false });
+        container.addEventListener('wheel', this._onWheel, { passive: false });
+        window.addEventListener('mouseup', this._onMouseUp);
+        window.addEventListener('touchmove', this._onTouchMove, { passive: false });
+        window.addEventListener('touchend', this._onTouchEnd);
+    }
+
+    destroy() {
+        this.isDragging = false;
+        this._pinching = false;
+        if (this.container) {
+            this.container.classList.remove('is-panning');
+            if (this._onMouseDown) this.container.removeEventListener('mousedown', this._onMouseDown);
+            if (this._onTouchStart) this.container.removeEventListener('touchstart', this._onTouchStart);
+            if (this._onWheel) this.container.removeEventListener('wheel', this._onWheel);
+        }
+        if (this._onMouseMove) window.removeEventListener('mousemove', this._onMouseMove);
+        if (this._onMouseUp) window.removeEventListener('mouseup', this._onMouseUp);
+        if (this._onTouchMove) window.removeEventListener('touchmove', this._onTouchMove);
+        if (this._onTouchEnd) window.removeEventListener('touchend', this._onTouchEnd);
+        this.container = null;
+        this.graphGroup = null;
+        this.onZoomChange = null;
     }
 
     actualizarTransform() {
@@ -207,7 +231,11 @@ export class PanZoomManager {
         }
         
         if (this.onZoomChange) {
-            this.onZoomChange(Math.round(this.scale * 100));
+            const pct = Math.round(this.scale * 100);
+            if (pct !== this._lastReportedZoom) {
+                this._lastReportedZoom = pct;
+                this.onZoomChange(pct);
+            }
         }
     }
 

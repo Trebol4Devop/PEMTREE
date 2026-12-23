@@ -35,4 +35,11 @@ export class TooltipManager {
             this.tooltipEl.style.display = 'none';
         }
     }
+
+    destroy() {
+        if (this.tooltipEl && this.tooltipEl.parentNode) {
+            this.tooltipEl.parentNode.removeChild(this.tooltipEl);
+        }
+        this.tooltipEl = null;
+    }
 }

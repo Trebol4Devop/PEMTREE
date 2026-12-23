@@ -21,7 +21,7 @@ export class NodeRenderer {
         this.editMode = false;
     }
 
-    async dibujarNodo(graphGroup, curso, showCriticalPath, temaOscuro, onClickCallback, onDoubleClickCallback, onLongPressCallback, selectedNode = null) {
+    dibujarNodo(graphGroup, curso, showCriticalPath, temaOscuro, onClickCallback, onDoubleClickCallback, onLongPressCallback, selectedNode = null) {
         const dims = getNodeDimensions();
         const nodeWidth = dims.width;
         const nodeHeight = dims.height;

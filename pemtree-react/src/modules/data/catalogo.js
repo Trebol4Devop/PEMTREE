@@ -14,12 +14,19 @@ import { supabase, isSupabaseConfigured } from '../../lib/supabase';
 import { aplicarFiltroPaletaCarreras } from '../../theme/palettes';
 
 const CATALOGO_URL = '/json/catalogo.json';
+const CATALOGO_META_URL = '/json/catalogo-meta.json';
+const CATALOGO_PENSUMS_URL = '/json/catalogo-pensums.json';
 
 let catalogo = null;          // objeto completo del catálogo (o null si aún no carga)
 let catalogoPromise = null;   // evita fetchs duplicados mientras carga
+let catalogoMeta = null;
+let catalogoMetaPromise = null;
+let catalogoPensums = null;
+let catalogoPensumsPromise = null;
 let reputacionCache = null;   // Map<"curso_codigo|tipo_seccion|seccion", { curso_codigo, tipo_seccion, seccion, total, recomendados, pct_recomienda, miVoto }>
 let reputacionPromise = null;
 let docenteIndex = null;      // Map<id catálogo `doc_*`, docente> (caché perezoso)
+let cursoIndex = null;        // Map<codigo, curso> (caché perezoso)
 
 // ---------- Normalización de nombres (misma regla que el pipeline) ----------
 
@@ -48,6 +55,7 @@ export async function cargarCatalogo(force = false) {
         .then(data => {
             catalogo = aplicarFiltroPaletaCarreras(data);
             docenteIndex = null;
+            cursoIndex = null;
             return catalogo;
         })
         .catch(err => {
@@ -57,8 +65,62 @@ export async function cargarCatalogo(force = false) {
     return catalogoPromise;
 }
 
+export async function cargarCatalogoMeta(force = false) {
+    if (!force) {
+        if (catalogo) return catalogo;
+        if (catalogoPensums) return catalogoPensums;
+        if (catalogoMeta) return catalogoMeta;
+        if (catalogoMetaPromise) return catalogoMetaPromise;
+    }
+    catalogoMetaPromise = fetch(CATALOGO_META_URL)
+        .then(res => {
+            if (!res.ok) throw new Error(`Catálogo meta no disponible (${res.status})`);
+            return res.json();
+        })
+        .then(data => {
+            catalogoMeta = aplicarFiltroPaletaCarreras(data);
+            return catalogoMeta;
+        })
+        .catch(err => {
+            catalogoMetaPromise = null;
+            throw err;
+        });
+    return catalogoMetaPromise;
+}
+
+export async function cargarCatalogoPensums(force = false) {
+    if (!force) {
+        if (catalogo) return catalogo;
+        if (catalogoPensums) return catalogoPensums;
+        if (catalogoPensumsPromise) return catalogoPensumsPromise;
+    }
+    catalogoPensumsPromise = fetch(CATALOGO_PENSUMS_URL)
+        .then(res => {
+            if (!res.ok) throw new Error(`Catálogo pensums no disponible (${res.status})`);
+            return res.json();
+        })
+        .then(data => {
+            catalogoPensums = aplicarFiltroPaletaCarreras(data);
+            if (!catalogo) cursoIndex = null;
+            return catalogoPensums;
+        })
+        .catch(err => {
+            catalogoPensumsPromise = null;
+            throw err;
+        });
+    return catalogoPensumsPromise;
+}
+
 export function getCatalogo() {
     return catalogo;
+}
+
+export function getCatalogoPensums() {
+    return catalogo || catalogoPensums || null;
+}
+
+function getCatalogoBase() {
+    return catalogo || catalogoPensums || catalogoMeta || null;
 }
 
 /**
@@ -66,10 +128,11 @@ export function getCatalogo() {
  * @returns {{id:string, file:string, carrera:string, nombre:string, cohort:string, vigencia:string, clar:boolean}|null}
  */
 export function getPensumInfo(file) {
-    if (!catalogo || !Array.isArray(catalogo.pensums)) return null;
+    const base = getCatalogoBase();
+    if (!base || !Array.isArray(base.pensums)) return null;
     const f = String(file || '').split('/').pop();
     if (!f) return null;
-    return catalogo.pensums.find(p => p.file === f || p.id === f) || null;
+    return base.pensums.find(p => p.file === f || p.id === f) || null;
 }
 
 /**
@@ -77,15 +140,19 @@ export function getPensumInfo(file) {
  * @returns {{id:string, nombre:string, pensums:string[], colores:object, cursos:string[]}|null}
  */
 export function getCarreraDePensum(file) {
+    const base = getCatalogoBase();
     const info = getPensumInfo(file);
-    if (!info || !catalogo || !Array.isArray(catalogo.carreras)) return null;
-    return catalogo.carreras.find(c => c.id === info.carrera) || null;
+    if (!info || !base || !Array.isArray(base.carreras)) return null;
+    return base.carreras.find(c => c.id === info.carrera) || null;
 }
 
 export function getCursoInfo(codigo) {
-    if (!catalogo || !Array.isArray(catalogo.cursos)) return null;
-    const c = String(codigo);
-    return catalogo.cursos.find(curso => curso.codigo === c) || null;
+    const src = catalogo || catalogoPensums;
+    if (!src || !Array.isArray(src.cursos)) return null;
+    if (!cursoIndex) {
+        cursoIndex = new Map(src.cursos.map(curso => [String(curso.codigo), curso]));
+    }
+    return cursoIndex.get(String(codigo)) || null;
 }
 
 // ---------- Reputación de Secciones (Supabase) ----------
@@ -263,8 +330,9 @@ function cicloConDatos(catalogo, tipoPeriodo) {
  * @returns {{cicloId:string, datoAnterior:boolean, vigenteId:string}|null}
  */
 export function getCicloConDatos(tipoPeriodo) {
-    if (!catalogo) return null;
-    return cicloConDatos(catalogo, tipoPeriodo);
+    const base = getCatalogoBase();
+    if (!base) return null;
+    return cicloConDatos(base, tipoPeriodo);
 }
 
 /**
