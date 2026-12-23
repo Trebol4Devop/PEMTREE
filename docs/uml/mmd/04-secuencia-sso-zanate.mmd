@@ -1,0 +1,32 @@
+sequenceDiagram
+    actor User as : Estudiante
+    participant Modal as modal : AuthModal
+    participant Auth as auth : communityAuth.js
+    participant Sess as sess : sessionStorage
+    participant Zanate as z : Zanate SSO
+    participant CB as cb : AuthCallback
+    participant Supa as supa : Supabase Auth
+
+    User->>+Modal: clic en "Iniciar sesion con Zanate"
+    Modal->>+Auth: initiateCommunityLogin(returnTo)
+    Auth->>Auth: generar state criptografico
+    Auth->>+Sess: setItem(state, returnTo)
+    Sess-->>-Auth: ok
+    Auth-->>-Modal: redirect /auth/authorize?client_id=pemtree&state=...
+    deactivate Modal
+
+    User->>+Zanate: autenticacion y consentimiento
+    Zanate->>+CB: redirect /auth/callback?code=...&state=...
+    deactivate Zanate
+    CB->>+Auth: handleCommunityAuthCallback()
+    Auth->>+Sess: getItem/removeItem(pemtree_auth_state)
+    Sess-->>-Auth: savedState
+    alt [state != savedState o ausente]
+        Auth-->>CB: throw "State mismatch"
+    else [state == savedState]
+        Auth->>+Supa: exchangeCodeForSession(code)
+        Supa-->>-Auth: session
+        Auth->>Auth: history.replaceState()
+        Auth-->>-CB: { session, returnTo }
+        CB-->>-User: navigate(returnTo)
+    end

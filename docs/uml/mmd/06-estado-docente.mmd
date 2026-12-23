@@ -1,0 +1,6 @@
+stateDiagram-v2
+    [*] --> Activo : detectarEnHorarios()
+    Activo --> Ausente : cicloProcesado [ausente]
+    Ausente --> Activo : detectarEnHorarios()
+    Ausente --> Inactivo : cicloProcesado [ausente >= 3] / activo = false
+    Inactivo --> Activo : detectarEnHorarios() / activo = true

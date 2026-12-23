@@ -1,0 +1,18 @@
+stateDiagram-v2
+    state initChoice <<choice>>
+    [*] --> initChoice : inicializarNodo()
+    initChoice --> Disponible : [sin prerrequisitos]
+    initChoice --> Bloqueado : [con prerrequisitos]
+
+    Bloqueado --> Disponible : actualizarDisponibilidad [prerrequisitos completos]
+    Disponible --> Bloqueado : actualizarDisponibilidad [prerrequisito incompleto]
+    Disponible --> Cursando : toggleCursando()
+    Cursando --> Disponible : toggleCursando()
+    Disponible --> Completado : toggleCompletado()
+    Cursando --> Completado : toggleCompletado()
+    Completado --> Disponible : toggleCompletado()
+
+    state "ModoCertificado" as Cert {
+        [*] --> CargadoDesdeCertificado : entry / cargarCertificado()
+        CargadoDesdeCertificado --> [*] : exit / limpiarCertificado()
+    }

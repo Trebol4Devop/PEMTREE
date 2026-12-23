@@ -1,0 +1,27 @@
+sequenceDiagram
+    actor User as : Estudiante
+    participant Modal as modal : OptimalScheduleModal
+    participant Cat as cat : catalogo.js
+    participant Supa as supa : Supabase
+    participant API as api : schedule/index.js
+    participant W as worker : solver.worker.js
+    participant Core as core : Solver + Policy + Rules
+
+    User->>+Modal: solicitar horarios optimos
+    Modal->>+Cat: cargarReputacion()
+    Cat->>+Supa: SELECT seccion_reputation
+    Supa-->>-Cat: votosPorSeccion
+    Cat-->>-Modal: Map reputacion
+    Modal->>+API: generarHorariosOptimosAsync(request)
+    API->>+W: postMessage(request)
+    W->>+Core: resolvePolicy() + evaluarReglasAcademicas()
+    Core->>Core: construirDominios()
+    alt [excedeCreditos == true]
+        Core-->>W: soluciones=[], causa="excedeCreditosPromedio"
+    else [excedeCreditos == false]
+        Core->>Core: resolverCSP() (Branch-and-Bound, topK)
+        Core-->>-W: soluciones[], mejorParcial, excluidos, diagnostico
+    end
+    W-->>-API: postMessage(result)
+    API-->>-Modal: resultados
+    deactivate Modal

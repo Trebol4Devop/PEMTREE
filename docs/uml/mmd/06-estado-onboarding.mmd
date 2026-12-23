@@ -1,0 +1,11 @@
+stateDiagram-v2
+    direction LR
+    state checkAnuncios <<choice>>
+    [*] --> checkAnuncios : montarOnboarding()
+    checkAnuncios --> AnunciosPendientes : [sin visto]
+    checkAnuncios --> TutorialPantalla : [con visto]
+
+    AnunciosPendientes --> TutorialPantalla : cerrarAnuncios()
+    TutorialPantalla --> Completado : finalizarTutorial()
+    Completado --> CentroDeAyuda : clicHelpButton()
+    CentroDeAyuda --> Completado : cerrarHelpModal()
