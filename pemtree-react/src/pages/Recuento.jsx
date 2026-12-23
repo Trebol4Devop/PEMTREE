@@ -1,6 +1,6 @@
 // src/pages/Recuento.jsx - Vista de resumen académico del estudiante y comunidad
 import { useEffect, useState, useMemo } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
     GraduationCap,
     Clock,
@@ -866,16 +866,13 @@ export default function Recuento() {
                                 </h2>
                             </div>
                             <div className="flex items-center gap-4 text-xs sm:text-sm font-bold">
-                                <Link to="/grupos" className="text-[#3B6988] dark:text-[#6BA3C8] hover:underline no-underline">
-                                    Ver grupos
-                                </Link>
                                 <a
                                     href="https://zanate.pages.dev"
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="text-[#3B6988] dark:text-[#6BA3C8] hover:underline no-underline"
                                 >
-                                    Ir al foro
+                                    Ir a Zanate (Foro y Grupos)
                                 </a>
                             </div>
                         </div>

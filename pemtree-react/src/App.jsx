@@ -6,7 +6,6 @@ import { OnboardingProvider } from './context/OnboardingContext';
 import Navbar from './components/Navbar';
 import Home from './pages/Home';
 import Visualizer from './pages/Visualizer';
-import Maintenance from './pages/Maintenance';
 import AuthCallback from './pages/AuthCallback';
 import Normas from './pages/Normas';
 import Recuento from './pages/Recuento';
@@ -33,11 +32,7 @@ function AppLayout() {
           <Route path="/visualizador" element={<Visualizer />} />
           <Route path="/recuento" element={<Recuento />} />
           <Route path="/auth/callback" element={<AuthCallback />} />
-          <Route path="/foro" element={<Maintenance />} />
-          <Route path="/grupos" element={<Maintenance />} />
           <Route path="/normas" element={<Normas />} />
-          <Route path="/mis-publicaciones" element={<Maintenance />} />
-          <Route path="/notificaciones" element={<Maintenance />} />
         </Routes>
       </main>
     </div>

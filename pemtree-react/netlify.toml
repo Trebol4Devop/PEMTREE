@@ -26,12 +26,6 @@
     Content-Type = "application/json; charset=utf-8"
 
 [[headers]]
-  for = "/sw.js"
-  [headers.values]
-    Cache-Control = "no-cache, must-revalidate"
-    Service-Worker-Allowed = "/"
-
-[[headers]]
   for = "/*"
   [headers.values]
     X-Frame-Options = "DENY"

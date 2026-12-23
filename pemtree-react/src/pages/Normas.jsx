@@ -52,7 +52,7 @@ export default function Normas() {
         <>
             <Seo
                 title="Normas de la Comunidad"
-                description="Reglas y buenas prácticas del Foro Estudiantil y los Grupos de WhatsApp de PEMTREE. Conoce cómo se modera la comunidad, el descargo de responsabilidad y las fuentes de datos académicos."
+                description="Términos de servicio, descargo de responsabilidad y fuentes de datos académicos de PEMTREE. El foro y los grupos estudiantiles operan en Zanate (zanate.pages.dev)."
                 pathname="/normas"
             />
             <div className="flex-1 flex flex-col items-center overflow-y-auto w-full hide-scrollbar bg-[#FAFBFC] dark:bg-[#0E1624]">
@@ -74,7 +74,16 @@ export default function Normas() {
                                 </h1>
                             </div>
                             <p className="text-xs sm:text-sm text-[#5E6C84] dark:text-slate-400 max-w-2xl leading-relaxed">
-                                Reglas y buenas prácticas para el Foro Estudiantil y los Grupos de WhatsApp.
+                                Términos de uso, descargo de responsabilidad y fuentes de datos. El foro y los grupos estudiantiles se encuentran en{' '}
+                                <a
+                                    href="https://zanate.pages.dev"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-[#3B6988] dark:text-[#6BA3C8] hover:underline font-semibold no-underline"
+                                >
+                                    zanate.pages.dev
+                                </a>
+                                .
                             </p>
                         </div>
                     </div>
