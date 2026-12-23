@@ -1,9 +1,10 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Search, Compass, Layers, RotateCcw, CheckCircle2, Lock, Unlock, EyeOff, Pencil } from 'lucide-react';
 import Seo from '../components/seo/Seo';
-import Planner from '../components/Planner';
-import ScheduleBuilder from '../components/ScheduleBuilder';
+
+const Planner = lazy(() => import('../components/Planner'));
+const ScheduleBuilder = lazy(() => import('../components/ScheduleBuilder'));
 import { cursos, cursoMap, initializeCursos, loadPensum, STARTUP_LOADED_PENSUM } from '../modules/data/cursos';
 import {
     CERTIFICADO_UPDATED_EVENT,
@@ -24,6 +25,9 @@ export default function Visualizer() {
     const tooltipManagerRef = useRef(null);
     const initialViewRef = useRef(null);
     const graphManagerRef = useRef(null);
+    const panZoomRef = useRef(null);
+    const graphInitializedRef = useRef(false);
+    const storageManagerRef = useRef(null);
     const searchContainerRef = useRef(null);
     const dragStateRef = useRef({
         isDown: false,
@@ -34,6 +38,7 @@ export default function Visualizer() {
     const [graphManager, setGraphManager] = useState(null);
     const [panZoom, setPanZoom] = useState(null);
     const [currentPensum, setCurrentPensum] = useState('');
+    const [pensumReady, setPensumReady] = useState(false);
     
     const [zoom, setZoom] = useState(100);
     const [showOptional, setShowOptional] = useState(true);
@@ -171,18 +176,15 @@ export default function Visualizer() {
     useEffect(() => {
         let isMounted = true;
 
-        const initApp = async () => {
+        const loadInitialPensum = async () => {
             try {
-                // Crear StorageManager y cargar pensum guardado
                 const storageManager = new StorageManager();
+                storageManagerRef.current = storageManager;
                 const pensumGuardado = storageManager.cargarPensumGuardado();
 
                 await initializeCursos();
 
-                // Determinar qué pensum cargar (guardado o default)
                 let pensumToLoad = pensumGuardado || STARTUP_LOADED_PENSUM;
-
-                // Siempre pasar por loadPensum() para el mismo comportamiento que el combobox
                 try {
                     await loadPensum(pensumToLoad);
                 } catch (error) {
@@ -191,13 +193,62 @@ export default function Visualizer() {
                     await loadPensum(pensumToLoad);
                 }
 
-                // Persistir pensum actual
                 storageManager.guardarPensumActual(pensumToLoad);
-                setCurrentPensum(pensumToLoad);
-
                 if (!isMounted) return;
 
-                const container = graficaRef.current;
+                storageManager.cargarProgreso(cursos, cursoMap);
+                const certActual = cargarCertificado();
+                setCertificado(certActual);
+                const certSet = getCertificadoCodigosSet(certActual);
+
+                if (certSet.size > 0) {
+                    cursos.forEach(c => {
+                        if (certSet.has(normalizarCodigoCurso(c.codigo))) {
+                            c.completado = true;
+                            c.cursando = false;
+                        }
+                    });
+                    storageManager.actualizarDisponibilidad(cursos, cursoMap);
+                }
+
+                const savedIdiomaEq = storageManager.getIdiomaEquivalencia();
+                if (savedIdiomaEq) {
+                    setIdiomaEquivalencia(true);
+                }
+
+                actualizarCreditos();
+                setCurrentPensum(pensumToLoad);
+                setPensumReady(true);
+            } catch (error) {
+                console.error(error);
+            }
+        };
+
+        loadInitialPensum();
+        return () => {
+            isMounted = false;
+            panZoomRef.current?.destroy();
+            panZoomRef.current = null;
+            tooltipManagerRef.current?.destroy();
+            tooltipManagerRef.current = null;
+        };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    useEffect(() => {
+        if (!pensumReady || activeView !== 'graph' || graphInitializedRef.current) return;
+        const container = graficaRef.current;
+        if (!container) return;
+
+        let isMounted = true;
+        graphInitializedRef.current = true;
+
+        const initGraph = async () => {
+            try {
+                const storageManager = storageManagerRef.current || new StorageManager();
+                const certActual = cargarCertificado();
+                const certSet = getCertificadoCodigosSet(certActual);
+
                 container.innerHTML = '';
 
                 const svgNS = "http://www.w3.org/2000/svg";
@@ -211,12 +262,6 @@ export default function Visualizer() {
                 graphGroup.setAttribute("id", "grafica-group");
                 svg.appendChild(graphGroup);
 
-                storageManager.cargarProgreso(cursos, cursoMap);
-
-                const certActual = cargarCertificado();
-                setCertificado(certActual);
-                const certSet = getCertificadoCodigosSet(certActual);
-
                 const gm = new GraphManager(cursos, cursoMap);
                 gm.storageManager = storageManager;
                 gm.canEditCurso = () => (certSet.size === 0 ? true : editModeRef.current);
@@ -225,55 +270,42 @@ export default function Visualizer() {
                 tooltipManagerRef.current = gm.tooltipManager;
                 gm.onCreditsChange = actualizarCreditos;
 
-                if (certSet.size > 0) {
-                    cursos.forEach(c => {
-                        if (certSet.has(normalizarCodigoCurso(c.codigo))) {
-                            c.completado = true;
-                            c.cursando = false;
-                        }
-                    });
-                    storageManager.actualizarDisponibilidad(cursos, cursoMap);
-                }
-                actualizarCreditos();
-                
                 gm.currentLayout = 'horizontal';
-                
-                const savedIdiomaEq = storageManager.getIdiomaEquivalencia();
-                if (savedIdiomaEq) {
-                    setIdiomaEquivalencia(true);
-                }
-                gm.idiomaEquivalencia = savedIdiomaEq;
+                gm.idiomaEquivalencia = storageManager.getIdiomaEquivalencia();
                 gm.setEditMode(editModeRef.current);
-                
-                if (typeof gm.setTemaOscuro === 'function') gm.temaOscuro = isDarkMode;
-                else gm.temaOscuro = isDarkMode;
+
+                const darkNow = document.documentElement.classList.contains('dark');
+                if (typeof gm.setTemaOscuro === 'function') gm.setTemaOscuro(darkNow);
+                else gm.temaOscuro = darkNow;
 
                 if (gm.edgeRenderer && typeof gm.edgeRenderer.crearFlechas === 'function') {
                     gm.edgeRenderer.crearFlechas(svg);
                 }
 
                 gm.infoCardManager = {
-                    mostrar: (curso) => setSelectedCourse({...curso}),
+                    mostrar: (curso) => setSelectedCourse({ ...curso }),
                     ocultar: () => setSelectedCourse(null)
                 };
 
                 graphManagerRef.current = gm;
                 await gm.dibujarGrafo();
+                if (!isMounted) return;
                 setGraphManager(gm);
 
                 const pz = new PanZoomManager(svg);
                 pz.init(container, (newZoom) => setZoom(newZoom));
                 applyInitialView(pz, container);
+                panZoomRef.current = pz;
                 setPanZoom(pz);
-
             } catch (error) {
                 console.error(error);
             }
         };
 
-        initApp();
+        initGraph();
         return () => { isMounted = false; };
-    }, [isDarkMode]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [pensumReady, activeView]);
 
     const sincronizarCertificadoEnGrafo = async (certObj) => {
         const gm = graphManagerRef.current;
@@ -722,11 +754,15 @@ export default function Visualizer() {
             )}
 
             {activeView === 'planner' ? (
-                <Planner key={currentPensum} currentPensum={currentPensum} openHelp={openHelp} />
+                <Suspense fallback={<div className="flex-1 flex items-center justify-center text-sm text-[#5E6C84] dark:text-slate-400">Cargando planificador...</div>}>
+                    <Planner key={currentPensum} currentPensum={currentPensum} openHelp={openHelp} />
+                </Suspense>
             ) : null}
 
             {activeView === 'schedule' ? (
-                <ScheduleBuilder openHelp={openHelp} />
+                <Suspense fallback={<div className="flex-1 flex items-center justify-center text-sm text-[#5E6C84] dark:text-slate-400">Cargando horarios...</div>}>
+                    <ScheduleBuilder openHelp={openHelp} />
+                </Suspense>
             ) : null}
 
 {showCriticalPath && rutasData.length > 0 && activeView !== 'planner' && activeView !== 'schedule' && (
