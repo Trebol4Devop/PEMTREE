@@ -5,8 +5,6 @@ let cachedData = {};
 
 const TIPO_LAB = 'LABORATORIO';
 const TIPO_PRACTICA = 'PRACTICA';
-// Categorías "no laboratorio" del portal oficial (MAGISTRAL, TRABAJO_DIRIGIDO, DIBUJO)
-const TIPOS_NO_LAB = ['MAGISTRAL', 'TRABAJO_DIRIGIDO', 'DIBUJO'];
 
 export async function cargarHorarios(periodId) {
     if (cachedData[periodId]) return cachedData[periodId];
@@ -33,10 +31,6 @@ export function esTraslapePermitido(horario) {
     return t === TIPO_LAB || t === TIPO_PRACTICA;
 }
 
-export function esNoLaboratorio(horario) {
-    return TIPOS_NO_LAB.includes(getTipo(horario));
-}
-
 export function minutos(hora) {
     if (!hora || typeof hora !== 'string') return 0;
     const [h, m] = hora.split(':').map(Number);
@@ -59,10 +53,6 @@ export function calcularTraslapeMinutos(h1, h2) {
     if (fin1 <= ini2 || fin2 <= ini1) return 0;
     
     return Math.min(fin1, fin2) - Math.max(ini1, ini2);
-}
-
-export function hayTraslape(h1, h2) {
-    return calcularTraslapeMinutos(h1, h2) > 0;
 }
 
 export function detectarConflictosSemestral(horarios) {

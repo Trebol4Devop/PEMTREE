@@ -34,12 +34,6 @@ export function getVisualizadorModoKey() {
     return pensumKey ? `${MODE_KEY_PREFIX}_${pensumKey}` : MODE_KEY_PREFIX;
 }
 
-export function getModoVisualizador() {
-    const saved = localStorage.getItem(getVisualizadorModoKey());
-    if (saved === 'certificado' || saved === 'normal') return saved;
-    return cargarCertificado() ? 'certificado' : 'normal';
-}
-
 export function setModoVisualizador(modo) {
     const value = modo === 'certificado' ? 'certificado' : 'normal';
     localStorage.setItem(getVisualizadorModoKey(), value);
@@ -311,11 +305,6 @@ export function getCertificadoMapaPorCodigo(certificado) {
         if (norm) map.set(norm, c);
     }
     return map;
-}
-
-export function esCursoAprobadoEnCertificado(curso, certCodigosSet) {
-    if (!curso || !certCodigosSet || certCodigosSet.size === 0) return false;
-    return certCodigosSet.has(normalizarCodigoCurso(curso.codigo));
 }
 
 export function sincronizarProgresoConCertificado(certificado, cursos, cursoMap, storageManager) {
