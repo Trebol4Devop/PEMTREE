@@ -1,13 +1,13 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { X, Menu, Sun, Moon, CircleUserRound } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
-import { cargarCatalogo, getCarreraDePensum, getPensumInfo } from '../modules/data/catalogo';
+import { cargarCatalogoMeta, getCarreraDePensum, getPensumInfo } from '../modules/data/catalogo';
 import { getPensumKey, STARTUP_LOADED_PENSUM } from '../modules/data/cursos';
 import { StorageManager } from '../modules/storage/StorageManager';
 import { CERTIFICADO_UPDATED_EVENT, cargarCertificado } from '../modules/data/certificado';
 import AuthModal from './AuthModal';
-import CertificadoModal from './CertificadoModal';
+const CertificadoModal = lazy(() => import('./CertificadoModal'));
 
 export default function Navbar({ isDarkMode, onToggleTheme }) {
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -59,7 +59,7 @@ export default function Navbar({ isDarkMode, onToggleTheme }) {
         if (!isVisualizerRoute) return;
         let active = true;
         const updateCarrera = () => {
-            cargarCatalogo()
+            cargarCatalogoMeta()
                 .then(() => {
                     if (!active) return;
                     const file = getPensumKey() || STARTUP_LOADED_PENSUM || '';
@@ -106,7 +106,7 @@ export default function Navbar({ isDarkMode, onToggleTheme }) {
             <div className="flex items-center gap-2 sm:gap-4 shrink-0">
                 <Link to="/" className={homeLinkClass}>
                     <span className="w-7 h-7 sm:w-9 sm:h-9 rounded-full flex items-center justify-center flex-shrink-0">
-                        <img src="/images/logo_trebol.png" alt="PEMTREE Logo" className="w-5 h-5 sm:w-6 sm:h-6 logo-trebol-blue" />
+                        <img src="/images/logo_trebol.webp" alt="PEMTREE Logo" width={24} height={24} decoding="async" className="w-5 h-5 sm:w-6 sm:h-6 logo-trebol-blue" />
                     </span>
                     <span className="font-extrabold tracking-tight text-[#0052CC] dark:text-slate-100 hidden sm:inline">PEMTREE</span>
                 </Link>
@@ -198,13 +198,17 @@ export default function Navbar({ isDarkMode, onToggleTheme }) {
             )}
         </nav>
         <AuthModal isOpen={authModalOpen} onClose={() => setAuthModalOpen(false)} />
-        <CertificadoModal
-            isOpen={certModalOpen}
-            onClose={() => setCertModalOpen(false)}
-            certificado={certificado}
-            storageManager={storageManagerMemo}
-            onCertificadoChange={(nextCert) => setCertificado(nextCert)}
-        />
+        {certModalOpen && (
+            <Suspense fallback={null}>
+                <CertificadoModal
+                    isOpen={certModalOpen}
+                    onClose={() => setCertModalOpen(false)}
+                    certificado={certificado}
+                    storageManager={storageManagerMemo}
+                    onCertificadoChange={(nextCert) => setCertificado(nextCert)}
+                />
+            </Suspense>
+        )}
         </>
     );
 }

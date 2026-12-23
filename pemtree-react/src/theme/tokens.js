@@ -90,13 +90,6 @@ export const EDGE_COLORS = {
   },
 };
 
-/* ── GraphManager semester label colour ──────────────────────── */
-
-export const SEMESTER_LABEL = {
-  light: '#5E6C84',   // target: text_secondary
-  dark: '#f1f5f9',    // target: text_primary dark
-};
-
 /* ── Advertencia (warning icon) colours ─────────────────────── */
 
 export const WARNING_COLORS = {
@@ -127,41 +120,5 @@ export const SCHEDULE_TOKENS = {
     blockText: '#1E293B',
     labStripeSoft: 'rgba(30, 41, 59, 0.045)',
     labStripeSolid: 'rgba(255, 255, 255, 0.1)',
-  },
-};
-
-/* ── Recuento Académico UI tokens ───────────────────────────── */
-
-export const RECUENTO_TOKENS = {
-  light: {
-    headerBg: '#E6EFF5',
-    headerTitle: '#1E3A4C',
-    headerSubtitle: '#475569',
-    headerIcon: '#3B6988',
-    accent: '#3B6988',
-    accentHover: '#2C526B',
-  },
-  dark: {
-    headerBg: '#1A2B38',
-    headerTitle: '#f1f5f9',
-    headerSubtitle: '#cbd5e1',
-    headerIcon: '#6BA3C8',
-    accent: '#6BA3C8',
-    accentHover: '#5690B6',
-  },
-};
-
-/* ── Global Checkbox tokens (borderless) ────────────────────── */
-
-export const CHECKBOX_TOKENS = {
-  light: {
-    uncheckedBg: '#DFE1E6',
-    checkedBg: '#3B6988',
-    checkMark: '#FFFFFF',
-  },
-  dark: {
-    uncheckedBg: '#2D333B',
-    checkedBg: '#6BA3C8',
-    checkMark: '#0E1624',
   },
 };

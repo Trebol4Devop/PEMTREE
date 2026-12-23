@@ -1,4 +1,5 @@
-import { useState, useEffect, useMemo, Fragment, useRef } from 'react';
+import '../styles/schedule.css';
+import { useState, useEffect, useMemo, Fragment, useRef, lazy, Suspense } from 'react';
 import { Calendar, Download, RefreshCw, Search, AlertTriangle, Check, X, ChevronRight, Clock, Pin, BookOpen, Trash2, RotateCcw, Sparkles } from 'lucide-react';
 import {
     cargarHorarios,
@@ -19,13 +20,13 @@ import {
 } from '../modules/data/certificado';
 import { getScheduleBackup, restoreScheduleBackup, SCHEDULE_UPDATED_EVENT } from '../modules/schedule/storage';
 import { bloqueDePeriodId } from '../modules/schedule';
-import OptimalScheduleModal from './schedule-optimizer/OptimalScheduleModal';
+const OptimalScheduleModal = lazy(() => import('./schedule-optimizer/OptimalScheduleModal'));
 import ToastNotification from './ToastNotification';
 import { useToast } from '../hooks/useToast';
 import { cargarCatalogo, getCatalogo, getCarreraDePensum, getPensumInfo } from '../modules/data/catalogo';
 import { PALETAS, getCursoColor, getCursoBlockColors, getTextColor, getPaletteAccent } from '../theme/palettes';
 import { SCHEDULE_TOKENS } from '../theme/tokens';
-import ExportModal from './ExportModal';
+const ExportModal = lazy(() => import('./ExportModal'));
 import DocenteReviews from './DocenteReviews';
 import { WarningBanner, Modal, Button } from './ui';
 import HelpButton from './onboarding/HelpButton';
@@ -2297,13 +2298,15 @@ export default function ScheduleBuilder({ openHelp }) {
         )}
 
         {showExportModal && (
-            <ExportModal
-            settings={exportSettings}
-            onSettingsChange={setExportSettings}
-            onDownload={doExport}
-            onPreview={doPreview}
-            onClose={closeExportModal}
-            />
+            <Suspense fallback={null}>
+                <ExportModal
+                settings={exportSettings}
+                onSettingsChange={setExportSettings}
+                onDownload={doExport}
+                onPreview={doPreview}
+                onClose={closeExportModal}
+                />
+            </Suspense>
         )}
 
         {showResetConfirm && (
@@ -2339,31 +2342,33 @@ export default function ScheduleBuilder({ openHelp }) {
         )}
 
         {showOptimizer && (
-            <OptimalScheduleModal
-                isOpen={showOptimizer}
-                onClose={() => setShowOptimizer(false)}
-                bloque={bloqueDePeriodId(currentPeriod)}
-                cursosObjetivo={optimizerInitialCourses}
-                availableCourses={availableOptimizerCourses}
-                carreraIds={optimizerCarreraIds}
-                pensumFile={pensumFile}
-                promedio={optimizerPromedio}
-                simultaneous={simultanea}
-                onApplied={({ periodId, periodLabel }) => {
-                    setShowOptimizer(false);
-                    addToast(`Horario óptimo aplicado en ${periodLabel}.`, 'success', {
-                        duration: 9000,
-                        action: {
-                            label: 'Deshacer',
-                            onClick: () => {
-                                if (restoreScheduleBackup(periodId)) {
-                                    addToast(`Se restauró el horario anterior de ${periodLabel}.`, 'success');
-                                }
+            <Suspense fallback={null}>
+                <OptimalScheduleModal
+                    isOpen={showOptimizer}
+                    onClose={() => setShowOptimizer(false)}
+                    bloque={bloqueDePeriodId(currentPeriod)}
+                    cursosObjetivo={optimizerInitialCourses}
+                    availableCourses={availableOptimizerCourses}
+                    carreraIds={optimizerCarreraIds}
+                    pensumFile={pensumFile}
+                    promedio={optimizerPromedio}
+                    simultaneous={simultanea}
+                    onApplied={({ periodId, periodLabel }) => {
+                        setShowOptimizer(false);
+                        addToast(`Horario óptimo aplicado en ${periodLabel}.`, 'success', {
+                            duration: 9000,
+                            action: {
+                                label: 'Deshacer',
+                                onClick: () => {
+                                    if (restoreScheduleBackup(periodId)) {
+                                        addToast(`Se restauró el horario anterior de ${periodLabel}.`, 'success');
+                                    }
+                                },
                             },
-                        },
-                    });
-                }}
-            />
+                        });
+                    }}
+                />
+            </Suspense>
         )}
 
         {pendingApprovedModal && (

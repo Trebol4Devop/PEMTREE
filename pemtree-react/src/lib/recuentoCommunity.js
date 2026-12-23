@@ -4,8 +4,12 @@
 // a la carrera activa, carrera simultánea, cursos del horario vigente y estado de avance.
 
 import { supabase, isSupabaseConfigured } from './supabase';
-import { MODERATION_STATUS } from './moderation';
 import { claveNombre } from '../modules/data/catalogo';
+
+const MODERATION_STATUS = {
+    APPROPRIATE: 1,
+    INAPPROPRIATE: 2,
+};
 
 const CACHE_TTL_MS = 3 * 60 * 1000;
 
@@ -27,13 +31,6 @@ export const CARRERA_A_COMUNIDAD = {
 };
 
 const cache = { grupos: null, gruposAt: 0, destacado: null, destacadoAt: 0 };
-
-export function invalidarCacheRecuento() {
-    cache.grupos = null;
-    cache.gruposAt = 0;
-    cache.destacado = null;
-    cache.destacadoAt = 0;
-}
 
 /**
  * Normaliza cualquier identificador de carrera o archivo pensum al slug de comunidad.

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import { Link } from 'react-router-dom';
 import {
     Lock, BarChart4, GitBranch, Coffee,
@@ -11,12 +11,129 @@ import {
 import Seo from '../components/seo/Seo';
 import CareerCard from '../components/CareerCard';
 import SiteLauncher from '../components/SiteLauncher';
-import CertificadoModal from '../components/CertificadoModal';
 import { Modal, Button } from '../components/ui';
-import { cargarCatalogo } from '../modules/data/catalogo';
+import { cargarCatalogoMeta } from '../modules/data/catalogo';
 import { loadPensum } from '../modules/data/cursos';
 import { cargarCertificado } from '../modules/data/certificado';
 import { StorageManager } from '../modules/storage/StorageManager';
+
+const CertificadoModal = lazy(() => import('../components/CertificadoModal'));
+
+const TEAM = [
+    {
+        name: 'Jose Monzon',
+        role: 'Frontend Developer & UI/UX Designer',
+        avatar: 'https://github.com/0520Jose.png?size=160',
+        github: 'https://github.com/0520Jose',
+    },
+    {
+        name: 'Diego Vasquez',
+        role: 'QA & Testing',
+        avatar: 'https://github.com/DiegVas.png?size=160',
+        github: 'https://github.com/DiegVas',
+    },
+    {
+        name: 'Carlos del Cid',
+        role: 'Backend Developer',
+        avatar: 'https://github.com/Carlosdelcid05.png?size=160',
+        github: 'https://github.com/Carlosdelcid05',
+    },
+    {
+        name: 'Ottoniel Vasquez',
+        role: 'Backend Developer',
+        avatar: 'https://github.com/Farot3.png?size=160',
+        github: 'https://github.com/Farot3',
+    },
+];
+
+const FAQS = [
+    {
+        question: '¿Qué es PEMTREE y para quién está diseñado?',
+        answer: 'PEMTREE es un espacio estudiantil independiente no oficial y plataforma académica interactiva desarrollada por y para estudiantes de Ingeniería. Te permite explorar tu pensum, verificar la lógica de prerrequisitos, simular semestres y diseñar tus horarios de forma visual y comunitaria.'
+    },
+    {
+        question: '¿Cómo se guarda mi progreso o planificación en la plataforma?',
+        answer: 'Tu progreso (cursos aprobados, en curso o disponibles, así como la planificación académica y horarios fijados) se guarda de manera automática y totalmente privada en el almacenamiento local (localStorage) de tu navegador sin necesidad de crear cuentas ni contraseñas.'
+    },
+    {
+        question: '¿Cómo funciona el cálculo del límite de créditos CLAR?',
+        answer: 'El Planificador determina de manera automática cuántos créditos puedes asignarte según tu promedio (32, 37 o 42 créditos por semestre, con el bono de +5 créditos para carreras simultáneas o cierre de pensum) para que siempre planifiques dentro del marco reglamentario.'
+    },
+    {
+        question: '¿Los datos de horarios están actualizados?',
+        answer: 'Los datos de secciones, horarios, docentes y salones se renuevan periódicamente basándose en las publicaciones oficiales emitidas en cada semestre y escuela de vacaciones para facilitarte la detección en vivo de traslapes de horario.'
+    },
+    {
+        question: '¿Al planificar puedo llevar dos carreras de forma simultánea?',
+        answer: '¡Por supuesto! El Planificador de PEMTREE cuenta con una función específica para cargar dos carreras en paralelo, permitiéndote combinar líneas académicas y ver el total global de créditos acumulados en un solo tablero.'
+    },
+    {
+        question: '¿Qué sucede si borro la memoria caché de mi navegador?',
+        answer: 'Debido a que tus datos residen únicamente en tu navegador (almacenamiento local), al borrar los datos de navegación o historial del sitio web se reiniciará tu progreso. Te recomendamos mantener tu sesión y progreso en tu navegador personal habitual.'
+    },
+    {
+        question: '¿De dónde provienen los datos de pensum y horarios?',
+        answer: 'Los pensums, horarios, secciones y docentes se basan en publicaciones e información pública de referencia emitida cada semestre y escuela de vacaciones. PEMTREE es un espacio estudiantil independiente no oficial que organiza y transforma esa información para facilitar su consulta comunitaria; para información oficial, inscripciones y trámites vigentes consulta siempre los portales oficiales de la Facultad (portal.ingenieria.usac.edu.gt).'
+    }
+];
+
+function FaqItem({ question, answer }) {
+    const [isOpen, setIsOpen] = useState(false);
+    return (
+        <div
+            className="bg-white dark:bg-[#1C2636] rounded-2xl p-5 sm:p-6 hover:shadow-md transition-all duration-200 cursor-pointer select-none shadow-xs group"
+            onClick={() => setIsOpen(!isOpen)}
+        >
+            <div className="flex items-center justify-between gap-4">
+                <h3 className="font-bold text-sm sm:text-base text-[#172B4D] dark:text-slate-100 group-hover:text-[#3B6988] dark:group-hover:text-[#6BA3C8] transition-colors leading-snug">
+                    {question}
+                </h3>
+                <div className={`w-8 h-8 rounded-lg bg-[#F4F5F7] dark:bg-[#0E1624] text-[#5E6C84] dark:text-slate-400 flex items-center justify-center shrink-0 transition-transform duration-300 ${isOpen ? 'rotate-180 bg-[#E6EFF5] text-[#3B6988] dark:bg-[#1A2B38] dark:text-[#6BA3C8]' : ''}`}>
+                    <ChevronDown size={18} />
+                </div>
+            </div>
+            <div className={`grid transition-all duration-300 ease-in-out ${isOpen ? 'grid-rows-[1fr] opacity-100 mt-3.5' : 'grid-rows-[0fr] opacity-0 mt-0'}`}>
+                <div className="overflow-hidden">
+                    <p className="text-xs sm:text-sm text-[#5E6C84] dark:text-slate-300 leading-relaxed pt-3.5">
+                        {answer}
+                    </p>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+function FeatureCard({ icon: Icon, title, text }) {
+    const [isOpen, setIsOpen] = useState(false);
+    return (
+        <div
+            className="flex items-start gap-3 p-2.5 rounded-lg hover:bg-[#F4F5F7] dark:hover:bg-[#0E1624]/60 transition-all duration-200 cursor-pointer select-none group"
+            onClick={() => setIsOpen(!isOpen)}
+        >
+            <div className="w-7 h-7 rounded-md bg-[#F4F5F7] dark:bg-[#0E1624] text-[#5E6C84] dark:text-[#94A3B8] flex items-center justify-center shrink-0 mt-0.5 transition-colors duration-200 group-hover:text-[#3B6988] dark:group-hover:text-[#6BA3C8] group-hover:bg-[#E6EFF5]/60 dark:group-hover:bg-[#1A2B38]/60">
+                <Icon size={15} />
+            </div>
+            <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2 min-h-[28px]">
+                    <h4 className="font-semibold text-sm text-[#172B4D] dark:text-slate-200 group-hover:text-[#3B6988] dark:group-hover:text-[#6BA3C8] transition-colors leading-snug">
+                        {title}
+                    </h4>
+                    <ChevronDown
+                        size={15}
+                        className={`shrink-0 text-[#7A869A] dark:text-slate-500 transition-transform duration-300 ${isOpen ? 'rotate-180 text-[#3B6988] dark:text-[#6BA3C8]' : ''}`}
+                    />
+                </div>
+                <div className={`grid transition-all duration-300 ease-in-out ${isOpen ? 'grid-rows-[1fr] opacity-100 mt-1.5' : 'grid-rows-[0fr] opacity-0 mt-0'}`}>
+                    <div className="overflow-hidden">
+                        <p className="text-xs text-[#5E6C84] dark:text-slate-400 leading-relaxed pr-1 pb-1">
+                            {text}
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+}
 
 export default function Home() {
     const [careers, setCareers] = useState([]);
@@ -31,7 +148,7 @@ export default function Home() {
         let cancelled = false;
         const loadCareers = async () => {
             try {
-                const catalogo = await cargarCatalogo();
+                const catalogo = await cargarCatalogoMeta();
                 if (!catalogo || !Array.isArray(catalogo.pensums) || cancelled) return;
 
                 const carrerasById = new Map((catalogo.carreras || []).map(c => [c.id, c]));
@@ -142,122 +259,6 @@ export default function Home() {
         }));
     })();
 
-    const team = [
-        {
-            name: 'Jose Monzon',
-            role: 'Frontend Developer & UI/UX Designer',
-            avatar: 'https://github.com/0520Jose.png',
-            github: 'https://github.com/0520Jose',
-        },
-        {
-            name: 'Diego Vasquez',
-            role: 'QA & Testing',
-            avatar: 'https://github.com/DiegVas.png',
-            github: 'https://github.com/DiegVas',
-        },
-        {
-            name: 'Carlos del Cid',
-            role: 'Backend Developer',
-            avatar: 'https://github.com/Carlosdelcid05.png',
-            github: 'https://github.com/Carlosdelcid05',
-        },
-        {
-            name: 'Ottoniel Vasquez',
-            role: 'Backend Developer',
-            avatar: 'https://github.com/Farot3.png',
-            github: 'https://github.com/Farot3',
-        },
-    ];
-
-    const faqs = [
-        {
-            question: '¿Qué es PEMTREE y para quién está diseñado?',
-            answer: 'PEMTREE es un espacio estudiantil independiente no oficial y plataforma académica interactiva desarrollada por y para estudiantes de Ingeniería. Te permite explorar tu pensum, verificar la lógica de prerrequisitos, simular semestres y diseñar tus horarios de forma visual y comunitaria.'
-        },
-        {
-            question: '¿Cómo se guarda mi progreso o planificación en la plataforma?',
-            answer: 'Tu progreso (cursos aprobados, en curso o disponibles, así como la planificación académica y horarios fijados) se guarda de manera automática y totalmente privada en el almacenamiento local (localStorage) de tu navegador sin necesidad de crear cuentas ni contraseñas.'
-        },
-        {
-            question: '¿Cómo funciona el cálculo del límite de créditos CLAR?',
-            answer: 'El Planificador determina de manera automática cuántos créditos puedes asignarte según tu promedio (32, 37 o 42 créditos por semestre, con el bono de +5 créditos para carreras simultáneas o cierre de pensum) para que siempre planifiques dentro del marco reglamentario.'
-        },
-        {
-            question: '¿Los datos de horarios están actualizados?',
-            answer: 'Los datos de secciones, horarios, docentes y salones se renuevan periódicamente basándose en las publicaciones oficiales emitidas en cada semestre y escuela de vacaciones para facilitarte la detección en vivo de traslapes de horario.'
-        },
-        {
-            question: '¿Al planificar puedo llevar dos carreras de forma simultánea?',
-            answer: '¡Por supuesto! El Planificador de PEMTREE cuenta con una función específica para cargar dos carreras en paralelo, permitiéndote combinar líneas académicas y ver el total global de créditos acumulados en un solo tablero.'
-        },
-        {
-            question: '¿Qué sucede si borro la memoria caché de mi navegador?',
-            answer: 'Debido a que tus datos residen únicamente en tu navegador (almacenamiento local), al borrar los datos de navegación o historial del sitio web se reiniciará tu progreso. Te recomendamos mantener tu sesión y progreso en tu navegador personal habitual.'
-        },
-        {
-            question: '¿De dónde provienen los datos de pensum y horarios?',
-            answer: 'Los pensums, horarios, secciones y docentes se basan en publicaciones e información pública de referencia emitida cada semestre y escuela de vacaciones. PEMTREE es un espacio estudiantil independiente no oficial que organiza y transforma esa información para facilitar su consulta comunitaria; para información oficial, inscripciones y trámites vigentes consulta siempre los portales oficiales de la Facultad (portal.ingenieria.usac.edu.gt).'
-        }
-    ];
-
-    function FaqItem({ question, answer }) {
-        const [isOpen, setIsOpen] = useState(false);
-        return (
-            <div 
-                className="bg-white dark:bg-[#1C2636] rounded-2xl p-5 sm:p-6 hover:shadow-md transition-all duration-200 cursor-pointer select-none shadow-xs group"
-                onClick={() => setIsOpen(!isOpen)}
-            >
-                <div className="flex items-center justify-between gap-4">
-                    <h3 className="font-bold text-sm sm:text-base text-[#172B4D] dark:text-slate-100 group-hover:text-[#3B6988] dark:group-hover:text-[#6BA3C8] transition-colors leading-snug">
-                        {question}
-                    </h3>
-                    <div className={`w-8 h-8 rounded-lg bg-[#F4F5F7] dark:bg-[#0E1624] text-[#5E6C84] dark:text-slate-400 flex items-center justify-center shrink-0 transition-transform duration-300 ${isOpen ? 'rotate-180 bg-[#E6EFF5] text-[#3B6988] dark:bg-[#1A2B38] dark:text-[#6BA3C8]' : ''}`}>
-                        <ChevronDown size={18} />
-                    </div>
-                </div>
-                <div className={`grid transition-all duration-300 ease-in-out ${isOpen ? 'grid-rows-[1fr] opacity-100 mt-3.5' : 'grid-rows-[0fr] opacity-0 mt-0'}`}>
-                    <div className="overflow-hidden">
-                        <p className="text-xs sm:text-sm text-[#5E6C84] dark:text-slate-300 leading-relaxed pt-3.5">
-                            {answer}
-                        </p>
-                    </div>
-                </div>
-            </div>
-        );
-    }
-
-    function FeatureCard({ icon: Icon, title, text }) {
-        const [isOpen, setIsOpen] = useState(false);
-        return (
-            <div 
-                className="flex items-start gap-3 p-2.5 rounded-lg hover:bg-[#F4F5F7] dark:hover:bg-[#0E1624]/60 transition-all duration-200 cursor-pointer select-none group"
-                onClick={() => setIsOpen(!isOpen)}
-            >
-                <div className="w-7 h-7 rounded-md bg-[#F4F5F7] dark:bg-[#0E1624] text-[#5E6C84] dark:text-[#94A3B8] flex items-center justify-center shrink-0 mt-0.5 transition-colors duration-200 group-hover:text-[#3B6988] dark:group-hover:text-[#6BA3C8] group-hover:bg-[#E6EFF5]/60 dark:group-hover:bg-[#1A2B38]/60">
-                    <Icon size={15} />
-                </div>
-                <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2 min-h-[28px]">
-                        <h4 className="font-semibold text-sm text-[#172B4D] dark:text-slate-200 group-hover:text-[#3B6988] dark:group-hover:text-[#6BA3C8] transition-colors leading-snug">
-                            {title}
-                        </h4>
-                        <ChevronDown 
-                            size={15} 
-                            className={`shrink-0 text-[#7A869A] dark:text-slate-500 transition-transform duration-300 ${isOpen ? 'rotate-180 text-[#3B6988] dark:text-[#6BA3C8]' : ''}`} 
-                        />
-                    </div>
-                    <div className={`grid transition-all duration-300 ease-in-out ${isOpen ? 'grid-rows-[1fr] opacity-100 mt-1.5' : 'grid-rows-[0fr] opacity-0 mt-0'}`}>
-                        <div className="overflow-hidden">
-                            <p className="text-xs text-[#5E6C84] dark:text-slate-400 leading-relaxed pr-1 pb-1">
-                                {text}
-                            </p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        );
-    }
-
     return (
         <>
         <Seo pathname="/" />
@@ -265,7 +266,7 @@ export default function Home() {
             
             <section
                 className="w-full bg-center bg-no-repeat bg-cover relative"
-                style={{ backgroundImage: "url('/images/fondo.png')" }}
+                style={{ backgroundImage: "url('/images/fondo.webp')" }}
             >
                 <div className="absolute inset-0 bg-white/45 dark:bg-[#0E1624]/55"></div>
                 <div className="pt-24 sm:pt-32 pb-12 sm:pb-16 px-4 text-center max-w-6xl mx-auto flex flex-col items-center relative z-10">
@@ -510,7 +511,7 @@ export default function Home() {
                     </div>
 
                     <div className="flex flex-col gap-3.5">
-                        {faqs.map(faq => (
+                        {FAQS.map(faq => (
                             <FaqItem key={faq.question} question={faq.question} answer={faq.answer} />
                         ))}
                     </div>
@@ -561,10 +562,10 @@ export default function Home() {
                     </p>
 
                     <div className="mt-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                        {team.map(member => (
+                        {TEAM.map(member => (
                             <div key={member.name} className="bg-[#F4F5F7] dark:bg-[#1C2636] rounded-2xl p-6 shadow-2xs transition-colors">
                                 <div className="w-20 h-20 mx-auto rounded-full bg-gradient-to-br from-[#E6EFF5] to-[#E6EFF5] dark:from-[#1C2636] dark:to-[#0E1624] flex items-center justify-center overflow-hidden ring-1 ring-black/10 dark:ring-white/10">
-                                    <img src={member.avatar} alt={member.name} className="w-full h-full object-cover" />
+                                    <img src={member.avatar} alt={member.name} width={80} height={80} loading="lazy" decoding="async" className="w-full h-full object-cover" />
                                 </div>
                                 <h3 className="mt-4 text-base font-extrabold text-[#172B4D] dark:text-slate-100">
                                     {member.name}
@@ -648,7 +649,7 @@ export default function Home() {
             <footer className="bg-[#172B4D] dark:bg-[#0E1624] text-white py-12 px-6 mt-auto select-none w-full shrink-0">
                 <div className="max-w-6xl mx-auto flex flex-col items-center gap-6">
                     <div className="flex flex-col items-center gap-3">
-                        <img src="/images/logo_trebol.png" alt="Trebol4Devop" className="w-9 h-9 logo-trebol" />
+                        <img src="/images/logo_trebol.webp" alt="Trebol4Devop" width={36} height={36} loading="lazy" decoding="async" className="w-9 h-9 logo-trebol" />
                         <p className="text-sm font-semibold text-center leading-relaxed"><strong>PEMTREE</strong> es un proyecto con fines educativos.</p>
                     </div>
                     <div className="flex items-center flex-wrap justify-center gap-x-8 gap-y-4 py-1 text-sm font-semibold">
@@ -721,16 +722,20 @@ export default function Home() {
                 </div>
             </Modal>
 
-            <CertificadoModal
-                isOpen={certModalOpen}
-                onClose={() => {
-                    setCertModalOpen(false);
-                    setLauncherOpen(true);
-                }}
-                certificado={certificado}
-                storageManager={storageManagerMemo}
-                onCertificadoChange={(nextCert) => setCertificado(nextCert)}
-            />
+            {certModalOpen && (
+                <Suspense fallback={null}>
+                    <CertificadoModal
+                        isOpen={certModalOpen}
+                        onClose={() => {
+                            setCertModalOpen(false);
+                            setLauncherOpen(true);
+                        }}
+                        certificado={certificado}
+                        storageManager={storageManagerMemo}
+                        onCertificadoChange={(nextCert) => setCertificado(nextCert)}
+                    />
+                </Suspense>
+            )}
         </div>
         </>
     );

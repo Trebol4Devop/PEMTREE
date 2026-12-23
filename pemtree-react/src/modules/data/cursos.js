@@ -7,7 +7,7 @@
 // para que GraphManager, Planner, StorageManager y NodeRenderer sigan igual.
 
 import { construirCursosDesdeCatalogo } from './importFromJSON.js';
-import { cargarCatalogo, getCatalogo } from './catalogo.js';
+import { cargarCatalogoPensums, getCatalogoPensums } from './catalogo.js';
 
 const SOCIAL_HUM_CODES = ['0017', '0019', '0001', '0010', '0018'];
 const IDIOMA_TECNICO_CODES = ['0006', '0008', '0009', '0011'];
@@ -161,7 +161,7 @@ export function getPensumKey() {
  */
 export async function initializeCursos() {
     try {
-        const catalogo = await cargarCatalogo();
+        const catalogo = await cargarCatalogoPensums();
         let archivo = DEFAULT_STARTUP_FILENAME;
         const existe = (catalogo.pensums || []).some(p => p.file === DEFAULT_STARTUP_FILENAME);
         if (!existe) {
@@ -198,7 +198,7 @@ export async function initializeCursos() {
  */
 export async function listAvailablePensums() {
     try {
-        const catalogo = await cargarCatalogo();
+        const catalogo = await cargarCatalogoPensums();
         if (!catalogo || !Array.isArray(catalogo.pensums)) return [];
         return catalogo.pensums.map(p => ({ file: p.file, id: p.id, name: p.nombre }));
     } catch (err) {
@@ -214,7 +214,7 @@ export async function listAvailablePensums() {
  */
 export async function loadPensum(relPath) {
     try {
-        const catalogo = await cargarCatalogo();
+        const catalogo = await cargarCatalogoPensums();
         const fileName = relPath.split('/').pop();
         const imported = construirCursosDesdeCatalogo(catalogo, fileName);
         if (imported.length === 0) throw new Error(`Pensum no encontrado en el catálogo: ${fileName}`);
@@ -293,7 +293,7 @@ function generateDarkPalette(primaryHex) {
 export async function applyPensumColors(relPensumPath) {
     if (!relPensumPath) return;
     try {
-        const catalogo = getCatalogo();
+        const catalogo = getCatalogoPensums();
         if (!catalogo || !Array.isArray(catalogo.carreras)) return;
 
         const fileName = relPensumPath.split('/').pop(); // e.g. "ciencias_y_sistemas_22.json"

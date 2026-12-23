@@ -6,8 +6,7 @@
 // no está configurado.
 //
 // Modelo v4: además de la apertura por tipoPeriodo, expone secciones/horarios
-// (getSeccionesDeCurso), docentes por (ciclo, tipoPeriodo) con reputación
-// (getDocentesDeCursoEnPeriodo), y recomendabilidad de cursos (esCursoRecomendable).
+// (getSeccionesDeCurso) y horarios por periodo (getHorariosPorPeriodo).
 // Nota: el catálogo referencia docentes con ids `doc_rol_...`; Supabase usa uuids.
 // La reputación se une por (claveNombre|rol) en cargarReputacion().
 
@@ -15,12 +14,19 @@ import { supabase, isSupabaseConfigured } from '../../lib/supabase';
 import { aplicarFiltroPaletaCarreras } from '../../theme/palettes';
 
 const CATALOGO_URL = '/json/catalogo.json';
+const CATALOGO_META_URL = '/json/catalogo-meta.json';
+const CATALOGO_PENSUMS_URL = '/json/catalogo-pensums.json';
 
 let catalogo = null;          // objeto completo del catálogo (o null si aún no carga)
 let catalogoPromise = null;   // evita fetchs duplicados mientras carga
+let catalogoMeta = null;
+let catalogoMetaPromise = null;
+let catalogoPensums = null;
+let catalogoPensumsPromise = null;
 let reputacionCache = null;   // Map<"curso_codigo|tipo_seccion|seccion", { curso_codigo, tipo_seccion, seccion, total, recomendados, pct_recomienda, miVoto }>
 let reputacionPromise = null;
 let docenteIndex = null;      // Map<id catálogo `doc_*`, docente> (caché perezoso)
+let cursoIndex = null;        // Map<codigo, curso> (caché perezoso)
 
 // ---------- Normalización de nombres (misma regla que el pipeline) ----------
 
@@ -49,6 +55,7 @@ export async function cargarCatalogo(force = false) {
         .then(data => {
             catalogo = aplicarFiltroPaletaCarreras(data);
             docenteIndex = null;
+            cursoIndex = null;
             return catalogo;
         })
         .catch(err => {
@@ -58,8 +65,62 @@ export async function cargarCatalogo(force = false) {
     return catalogoPromise;
 }
 
+export async function cargarCatalogoMeta(force = false) {
+    if (!force) {
+        if (catalogo) return catalogo;
+        if (catalogoPensums) return catalogoPensums;
+        if (catalogoMeta) return catalogoMeta;
+        if (catalogoMetaPromise) return catalogoMetaPromise;
+    }
+    catalogoMetaPromise = fetch(CATALOGO_META_URL)
+        .then(res => {
+            if (!res.ok) throw new Error(`Catálogo meta no disponible (${res.status})`);
+            return res.json();
+        })
+        .then(data => {
+            catalogoMeta = aplicarFiltroPaletaCarreras(data);
+            return catalogoMeta;
+        })
+        .catch(err => {
+            catalogoMetaPromise = null;
+            throw err;
+        });
+    return catalogoMetaPromise;
+}
+
+export async function cargarCatalogoPensums(force = false) {
+    if (!force) {
+        if (catalogo) return catalogo;
+        if (catalogoPensums) return catalogoPensums;
+        if (catalogoPensumsPromise) return catalogoPensumsPromise;
+    }
+    catalogoPensumsPromise = fetch(CATALOGO_PENSUMS_URL)
+        .then(res => {
+            if (!res.ok) throw new Error(`Catálogo pensums no disponible (${res.status})`);
+            return res.json();
+        })
+        .then(data => {
+            catalogoPensums = aplicarFiltroPaletaCarreras(data);
+            if (!catalogo) cursoIndex = null;
+            return catalogoPensums;
+        })
+        .catch(err => {
+            catalogoPensumsPromise = null;
+            throw err;
+        });
+    return catalogoPensumsPromise;
+}
+
 export function getCatalogo() {
     return catalogo;
+}
+
+export function getCatalogoPensums() {
+    return catalogo || catalogoPensums || null;
+}
+
+function getCatalogoBase() {
+    return catalogo || catalogoPensums || catalogoMeta || null;
 }
 
 /**
@@ -67,10 +128,11 @@ export function getCatalogo() {
  * @returns {{id:string, file:string, carrera:string, nombre:string, cohort:string, vigencia:string, clar:boolean}|null}
  */
 export function getPensumInfo(file) {
-    if (!catalogo || !Array.isArray(catalogo.pensums)) return null;
+    const base = getCatalogoBase();
+    if (!base || !Array.isArray(base.pensums)) return null;
     const f = String(file || '').split('/').pop();
     if (!f) return null;
-    return catalogo.pensums.find(p => p.file === f || p.id === f) || null;
+    return base.pensums.find(p => p.file === f || p.id === f) || null;
 }
 
 /**
@@ -78,78 +140,19 @@ export function getPensumInfo(file) {
  * @returns {{id:string, nombre:string, pensums:string[], colores:object, cursos:string[]}|null}
  */
 export function getCarreraDePensum(file) {
+    const base = getCatalogoBase();
     const info = getPensumInfo(file);
-    if (!info || !catalogo || !Array.isArray(catalogo.carreras)) return null;
-    return catalogo.carreras.find(c => c.id === info.carrera) || null;
+    if (!info || !base || !Array.isArray(base.carreras)) return null;
+    return base.carreras.find(c => c.id === info.carrera) || null;
 }
 
 export function getCursoInfo(codigo) {
-    if (!catalogo || !Array.isArray(catalogo.cursos)) return null;
-    const c = String(codigo);
-    return catalogo.cursos.find(curso => curso.codigo === c) || null;
-}
-
-/**
- * Resumen de apertura de un curso.
- * @param {string} codigo
- * @param {string} [tipoPeriodo] 'semestre-impar'|'semestre-par'|'vacaciones-impar'|'vacaciones-par'
- * @returns {object|null} resumen por tipoPeriodo (si se pasa) o el objeto resumen completo
- */
-export function getCursoResumen(codigo, tipoPeriodo) {
-    const curso = getCursoInfo(codigo);
-    if (!curso || !curso.resumen) return null;
-    if (tipoPeriodo) return curso.resumen[tipoPeriodo] || null;
-    return curso.resumen;
-}
-
-/**
- * Apertura agregada por ámbito ('todos' | 'semestre' | 'vacaciones').
- * Útil para recomendaciones del planificador.
- * @returns {{abrio:number, total:number, frecuencia:number, porTipo:object}|null}
- */
-export function getCursoApertura(codigo, ambito = 'todos') {
-    const resumen = getCursoResumen(codigo);
-    if (!resumen) return null;
-    const llaves = Object.keys(resumen);
-    const filtro = ambito === 'semestre'
-        ? llaves.filter(k => k.startsWith('semestre-'))
-        : ambito === 'vacaciones'
-            ? llaves.filter(k => k.startsWith('vacaciones-'))
-            : llaves;
-    if (filtro.length === 0) return null;
-    const abrio = filtro.reduce((acc, k) => acc + (resumen[k].abrio || 0), 0);
-    const total = filtro.reduce((acc, k) => acc + (resumen[k].abrio || 0) + (resumen[k].noAbrio || 0), 0);
-    const porTipo = {};
-    for (const k of filtro) porTipo[k] = resumen[k];
-    return {
-        abrio,
-        total,
-        frecuencia: total > 0 ? Math.round((abrio / total) * 100) / 100 : 0,
-        porTipo,
-    };
-}
-
-// ---------- Docentes ----------
-
-export function getDocente(nombreRaw, rol) {
-    if (!catalogo || !Array.isArray(catalogo.docentes)) return null;
-    const clave = claveNombre(nombreRaw);
-    if (!clave) return null;
-    return catalogo.docentes.find(d => {
-        if (rol && d.rol !== rol) return false;
-        if (claveNombre(d.nombre) === clave) return true;
-        return (d.variantes || []).some(v => claveNombre(v) === clave);
-    }) || null;
-}
-
-export function getDocentesDeCurso(codigo, { rol, activos = true } = {}) {
-    if (!catalogo || !Array.isArray(catalogo.docentes)) return [];
-    const c = String(codigo);
-    return catalogo.docentes.filter(d => {
-        if (activos && d.activo === false) return false;
-        if (rol && d.rol !== rol) return false;
-        return (d.cursos || []).some(curso => curso.codigo === c);
-    });
+    const src = catalogo || catalogoPensums;
+    if (!src || !Array.isArray(src.cursos)) return null;
+    if (!cursoIndex) {
+        cursoIndex = new Map(src.cursos.map(curso => [String(curso.codigo), curso]));
+    }
+    return cursoIndex.get(String(codigo)) || null;
 }
 
 // ---------- Reputación de Secciones (Supabase) ----------
@@ -228,19 +231,6 @@ export function getReputacionSeccion(cursoCodigo, seccion, tipoSeccion = 'MAGIST
 }
 
 /**
- * Clasifica la reputación según el % de recomendación.
- * @returns {'buena'|'regular'|'mala'|null} null si no hay votos o no hay dato
- */
-export function nivelReputacion(reputacion) {
-    if (!reputacion || !reputacion.total || reputacion.total === 0) return null;
-    const pct = reputacion.pct_recomienda;
-    if (pct == null) return null;
-    if (pct >= 70) return 'buena';
-    if (pct >= 50) return 'regular';
-    return 'mala';
-}
-
-/**
  * Registra/actualiza el voto del usuario actual sobre una sección de curso (1 voto por usuario/curso/tipo_sección/sección).
  * @returns {{data:object|null, error:object|null}}
  */
@@ -277,7 +267,7 @@ export async function recomendarSeccion(cursoCodigo, seccion, recomienda, tipoSe
     return { data, error };
 }
 
-// ---------- Modelo v4: secciones, docentes por periodo y recomendaciones ----------
+// ---------- Modelo v4: secciones y horarios por periodo ----------
 
 export function getDocentePorId(docenteId) {
     if (!catalogo || !Array.isArray(catalogo.docentes)) return null;
@@ -298,35 +288,6 @@ export function getSeccionesDeCurso(codigo, { ciclo, tipoPeriodo } = {}) {
         (!ciclo || s.ciclo === ciclo) &&
         (!tipoPeriodo || s.tipoPeriodo === tipoPeriodo)
     );
-}
-
-/**
- * Docentes que imparten un curso, opcionalmente restringidos al (ciclo, tipoPeriodo)
- * que realmente impartieron (usa docentes[].cursos[].secciones del catálogo).
- * Añade la reputación de cada docente. Sin filtros equivale a getDocentesDeCurso.
- */
-export function getDocentesDeCursoEnPeriodo(codigo, { ciclo, tipoPeriodo, rol, activos = true } = {}) {
-    const base = getDocentesDeCurso(codigo, { rol, activos });
-    const matchSeccion = (sec) => {
-        if (ciclo && !sec.startsWith(`${ciclo}|`)) return false;
-        if (tipoPeriodo && !sec.includes(`|${tipoPeriodo}|`)) return false;
-        return true;
-    };
-    return base
-        .filter(d => (!ciclo && !tipoPeriodo) || (d.cursos || []).some(cu =>
-            cu.codigo === String(codigo) && (cu.secciones || []).some(matchSeccion)
-        ))
-        .map(d => ({ ...d, reputacion: null }));
-}
-
-/**
- * ¿Vale la pena recomendar el curso? Un curso recomendable debe haberse abierto
- * en algún horario capturado (vistoEnHorarios del schema v4); los sembrados solo
- * desde pensum sin historial no se recomiendan.
- */
-export function esCursoRecomendable(codigo) {
-    const curso = getCursoInfo(codigo);
-    return !!curso && curso.vistoEnHorarios === true;
 }
 
 // ---------- Horarios por periodo (migración Fase 2) ----------
@@ -369,8 +330,9 @@ function cicloConDatos(catalogo, tipoPeriodo) {
  * @returns {{cicloId:string, datoAnterior:boolean, vigenteId:string}|null}
  */
 export function getCicloConDatos(tipoPeriodo) {
-    if (!catalogo) return null;
-    return cicloConDatos(catalogo, tipoPeriodo);
+    const base = getCatalogoBase();
+    if (!base) return null;
+    return cicloConDatos(base, tipoPeriodo);
 }
 
 /**
@@ -424,17 +386,4 @@ export async function getHorariosPorPeriodo(periodId, { ciclo } = {}) {
     }
     out.sort((a, b) => a.codigo.localeCompare(b.codigo, undefined, { numeric: true }));
     return out;
-}
-
-/**
- * Última actualización (lastRun del ciclo) de un periodo, o null si nunca se capturó.
- * Reemplaza la lectura de horarios/index.json.
- */
-export async function getUltimaActualizacionHorarios(periodId) {
-    const catalogo = await cargarCatalogo();
-    if (!catalogo) return null;
-    const tp = PERIODO_A_TIPO_PERIODO[periodId];
-    if (!tp) return null;
-    const info = cicloConDatos(catalogo, tp);
-    return info ? info.lastRun : null;
 }
