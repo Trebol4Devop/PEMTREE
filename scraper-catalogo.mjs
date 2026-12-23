@@ -39,6 +39,8 @@ const HORARIOS_DIR = join(PUBLIC_JSON, 'horarios');
 const HISTORY_DIR = join(HORARIOS_DIR, 'history');
 const PENSUM_COLOR_DIR = resolve(__dirname, 'pemtree-react', 'public', 'pensum_color');
 const CATALOGO_PATH = join(PUBLIC_JSON, 'catalogo.json');
+const CATALOGO_META_PATH = join(PUBLIC_JSON, 'catalogo-meta.json');
+const CATALOGO_PENSUMS_PATH = join(PUBLIC_JSON, 'catalogo-pensums.json');
 
 const SCHEMA_VERSION = 4;
 
@@ -69,9 +71,10 @@ function leerJSON(ruta, fallback) {
     }
 }
 
-function escribirJSON(ruta, data) {
+function escribirJSON(ruta, data, minify = false) {
     mkdirSync(dirname(ruta), { recursive: true });
-    writeFileSync(ruta, JSON.stringify(data, null, 2) + '\n', 'utf-8');
+    const content = minify ? JSON.stringify(data) : JSON.stringify(data, null, 2) + '\n';
+    writeFileSync(ruta, content, 'utf-8');
 }
 
 // Nombres: mayúsculas, espacios colapsados, recortado.
@@ -748,7 +751,24 @@ function main() {
         docentes: serializarDocentes(docentes),
     };
 
-    escribirJSON(CATALOGO_PATH, catalogo);
+    escribirJSON(CATALOGO_PATH, catalogo, true);
+
+    const catalogoMeta = {
+        schemaVersion: catalogo.schemaVersion,
+        generatedAt: catalogo.generatedAt,
+        ultimoLastRun: catalogo.ultimoLastRun,
+        ciclosAcademicos: catalogo.ciclosAcademicos,
+        tipoPeriodos: catalogo.tipoPeriodos,
+        pensums: catalogo.pensums,
+        carreras: catalogo.carreras,
+    };
+    escribirJSON(CATALOGO_META_PATH, catalogoMeta, true);
+
+    const catalogoPensums = {
+        ...catalogoMeta,
+        cursos: catalogo.cursos.map(({ secciones: _secciones, ...rest }) => rest),
+    };
+    escribirJSON(CATALOGO_PENSUMS_PATH, catalogoPensums, true);
 
     const totalDocentes = catalogo.docentes.length;
     const inactivos = catalogo.docentes.filter(d => !d.activo).length;
