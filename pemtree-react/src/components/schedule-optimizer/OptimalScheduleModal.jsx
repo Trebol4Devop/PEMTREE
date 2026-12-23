@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
     CalendarCheck,
     Clock,
@@ -26,7 +26,7 @@ import { useOnboarding } from '../../context/OnboardingContext';
 import { OPTIMAL_SCHEDULE_TUTORIAL_STEP } from '../../onboarding/tutorials';
 import { cargarCatalogo, cargarReputacion } from '../../modules/data/catalogo';
 import {
-    generarHorariosOptimos,
+    generarHorariosOptimosAsync,
     resolverPeriodoDeBloque,
     hasSavedSchedule,
     countSavedCourses,
@@ -214,13 +214,17 @@ export default function OptimalScheduleModal({
         });
     }, [catalogoReady, bloque, effectiveCursosObjetivo, pensumFile, promedioLocal, simultaneous]);
 
+    const optRequestIdRef = useRef(0);
+
     const runOptimization = useCallback(async (overrides = {}) => {
+        const reqId = ++optRequestIdRef.current;
         setStep('calculating');
         setShowingPartial(false);
         setCopied(false);
 
         await cargarCatalogo();
         const votosMap = await cargarReputacion().catch(() => new Map());
+        if (reqId !== optRequestIdRef.current) return;
 
         const effectiveIntervalos = overrides.intervalos ?? intervalos;
         const effectiveTraslapes = overrides.admitirTraslapes ?? admitirTraslapes;
@@ -228,33 +232,32 @@ export default function OptimalScheduleModal({
         const effectiveExcluidas = overrides.seccionesExcluidas ?? seccionesExcluidas;
         const effectiveOmitidos = overrides.tiposOmitidosPorCurso ?? tiposOmitidosPorCurso;
 
-        setTimeout(() => {
-            const res = generarHorariosOptimos({
-                carreraIds,
-                bloque,
-                cursosObjetivo: effectiveCursosObjetivo,
-                intervalosDeseados: effectiveIntervalos,
-                admitirTraslapesPermitidos: effectiveTraslapes,
-                votosPorSeccion: votosMap,
-                topK: Number(topK) || 5,
-                pensumFile,
-                promedio: Number(promedioLocal) || 0,
-                simultaneous,
-                contextoUsuario: {
-                    digitoCarne: digitoCarne === '' ? null : Number(digitoCarne),
-                    esPrimerIngreso: false,
-                    excluirRestringidas,
-                    modalidades: modalidades.length === 3 ? undefined : modalidades,
-                    tiposOmitidosPorCurso: effectiveOmitidos,
-                    seccionesFijadas: effectiveFijadas,
-                    seccionesExcluidas: effectiveExcluidas,
-                },
-            });
+        const res = await generarHorariosOptimosAsync({
+            carreraIds,
+            bloque,
+            cursosObjetivo: effectiveCursosObjetivo,
+            intervalosDeseados: effectiveIntervalos,
+            admitirTraslapesPermitidos: effectiveTraslapes,
+            votosPorSeccion: votosMap,
+            topK: Number(topK) || 5,
+            pensumFile,
+            promedio: Number(promedioLocal) || 0,
+            simultaneous,
+            contextoUsuario: {
+                digitoCarne: digitoCarne === '' ? null : Number(digitoCarne),
+                esPrimerIngreso: false,
+                excluirRestringidas,
+                modalidades: modalidades.length === 3 ? undefined : modalidades,
+                tiposOmitidosPorCurso: effectiveOmitidos,
+                seccionesFijadas: effectiveFijadas,
+                seccionesExcluidas: effectiveExcluidas,
+            },
+        });
 
-            setResult(res);
-            setSelectedIdx(0);
-            setStep(res.soluciones.length > 0 ? 'preview' : 'empty');
-        }, 30);
+        if (reqId !== optRequestIdRef.current) return;
+        setResult(res);
+        setSelectedIdx(0);
+        setStep(res.soluciones.length > 0 ? 'preview' : 'empty');
     }, [
         intervalos, admitirTraslapes, seccionesFijadas, seccionesExcluidas,
         tiposOmitidosPorCurso, carreraIds, bloque, effectiveCursosObjetivo, topK,
