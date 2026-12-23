@@ -1,0 +1,55 @@
+classDiagram
+    class auth_users {
+        <<external>>
+        +uuid id PK
+        +string email
+    }
+
+    class seccion_reviews {
+        <<table / RLS>>
+        +uuid id PK
+        +text curso_codigo
+        +text tipo_seccion
+        +text seccion
+        +uuid user_id FK
+        +boolean recomienda
+        +timestamptz created_at
+        +timestamptz updated_at
+    }
+
+    class seccion_reputation {
+        <<view / security_invoker>>
+        +text curso_codigo
+        +text tipo_seccion
+        +text seccion
+        +bigint total
+        +bigint recomendados
+        +numeric pct_recomienda
+    }
+
+    class student_groups {
+        <<table / read-only>>
+        +uuid id PK
+        +text title
+        +text carrera
+        +text curso
+        +text section
+        +text link
+        +text platform
+        +int upvotes
+        +int moderation_status
+    }
+
+    class v_public_posts {
+        <<view / read-only>>
+        +uuid id
+        +text title
+        +text content
+        +text carrera
+        +int score
+        +int comment_count
+        +int moderation_status
+    }
+
+    auth_users "1" --> "0..*" seccion_reviews : user_id
+    seccion_reputation ..> seccion_reviews : derive

@@ -1,0 +1,98 @@
+<mxfile host="app.diagrams.net" agent="PEMTREE" version="24.0.0">
+  <diagram id="act-planner" name="Actividad Validacion Planner UML 2.5">
+    <mxGraphModel dx="1000" dy="1050" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="820" pageHeight="980" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- UML Frame -->
+        <mxCell id="frame" value="act Validacion Planner" style="shape=umlFrame;whiteSpace=wrap;html=1;width=185;height=26;align=left;verticalAlign=middle;spacingLeft=10;fontStyle=1;fontSize=12;fillColor=#FFFFFF;strokeColor=#1E293B;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="20" y="20" width="760" height="930" as="geometry" />
+        </mxCell>
+
+        <!-- Initial Node -->
+        <mxCell id="init" value="" style="ellipse;fillColor=#000000;strokeColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="390" y="65" width="20" height="20" as="geometry" />
+        </mxCell>
+
+        <mxCell id="a1" value="Evaluar prerrequisitos del curso&#xa;(incluye alternativas OR y créditos)" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#1E293B;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="275" y="115" width="250" height="45" as="geometry" />
+        </mxCell>
+
+        <!-- Decision 1: Prerrequisitos -->
+        <mxCell id="d1" value="" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1E293B;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="380" y="190" width="40" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="a_rej" value="Bloquear drop y notificar Toast" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FEF2F2;strokeColor=#1E293B;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="560" y="190" width="190" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="end_rej" value="" style="ellipse;html=1;shape=endState;fillColor=#000000;strokeColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="642" y="260" width="26" height="26" as="geometry" />
+        </mxCell>
+
+        <mxCell id="a2" value="Asignar curso al bloque&#xa;(sem-N o vac-N)" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1E293B;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="295" y="275" width="210" height="45" as="geometry" />
+        </mxCell>
+
+        <!-- Decision 2: Tipo de bloque -->
+        <mxCell id="d2" value="" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1E293B;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="380" y="355" width="40" height="40" as="geometry" />
+        </mxCell>
+
+        <mxCell id="a_vac" value="totalMagistralVacaciones:&#xa;Sumar horas magistrales/día" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1E293B;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="100" y="420" width="210" height="45" as="geometry" />
+        </mxCell>
+
+        <!-- Decision 3: > 4h/dia -->
+        <mxCell id="d3" value="" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1E293B;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="185" y="495" width="40" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="a_wvac" value="Registrar aviso de límite&#xa;4h/día en vacaciones" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FFFBEB;strokeColor=#1E293B;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="95" y="570" width="220" height="45" as="geometry" />
+        </mxCell>
+
+        <!-- Merge + Apertura -->
+        <mxCell id="m1" value="" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1E293B;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="380" y="625" width="40" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="a_open" value="advertenciasDeCurso:&#xa;Verificar apertura en último ciclo" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1E293B;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="285" y="695" width="230" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="a_cred" value="evaluarReglasAcademicas:&#xa;Verificar maxCreditos por promedio" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1E293B;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="285" y="765" width="230" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="a_ovl" value="scraper.js: calcularTraslapeMinutos&#xa;y esTraslapePermitido" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1E293B;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="275" y="835" width="250" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="end_ok" value="" style="ellipse;html=1;shape=endState;fillColor=#000000;strokeColor=#000000;" vertex="1" parent="1">
+          <mxGeometry x="387" y="905" width="26" height="26" as="geometry" />
+        </mxCell>
+
+        <!-- Control Flows -->
+        <mxCell id="f1" style="endArrow=open;endFill=0;html=1;strokeColor=#1E293B;" edge="1" parent="1" source="init" target="a1"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="f2" style="endArrow=open;endFill=0;html=1;strokeColor=#1E293B;" edge="1" parent="1" source="a1" target="d1"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="f3" value="[no cumple]" style="endArrow=open;endFill=0;html=1;strokeColor=#1E293B;fontSize=10;" edge="1" parent="1" source="d1" target="a_rej"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="f4" style="endArrow=open;endFill=0;html=1;strokeColor=#1E293B;" edge="1" parent="1" source="a_rej" target="end_rej"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="f5" value="[cumple]" style="endArrow=open;endFill=0;html=1;strokeColor=#1E293B;fontSize=10;" edge="1" parent="1" source="d1" target="a2"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="f6" style="endArrow=open;endFill=0;html=1;strokeColor=#1E293B;" edge="1" parent="1" source="a2" target="d2"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="f7" value="[vac-N]" style="endArrow=open;endFill=0;edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#1E293B;fontSize=10;" edge="1" parent="1" source="d2" target="a_vac"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="f8" value="[sem-N]" style="endArrow=open;endFill=0;edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#1E293B;fontSize=10;exitX=1;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="d2" target="m1">
+          <mxGeometry x="-0.4" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="500" y="375" />
+              <mxPoint x="500" y="645" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="f9" style="endArrow=open;endFill=0;html=1;strokeColor=#1E293B;" edge="1" parent="1" source="a_vac" target="d3"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="f10" value="[horas &gt; 4h/día]" style="endArrow=open;endFill=0;html=1;strokeColor=#1E293B;fontSize=10;" edge="1" parent="1" source="d3" target="a_wvac"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="f11" value="[horas &lt;= 4h/día]" style="endArrow=open;endFill=0;edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#1E293B;fontSize=10;" edge="1" parent="1" source="d3" target="m1"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="f12" style="endArrow=open;endFill=0;edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#1E293B;" edge="1" parent="1" source="a_wvac" target="m1"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="f13" style="endArrow=open;endFill=0;html=1;strokeColor=#1E293B;" edge="1" parent="1" source="m1" target="a_open"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="f14" style="endArrow=open;endFill=0;html=1;strokeColor=#1E293B;" edge="1" parent="1" source="a_open" target="a_cred"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="f15" style="endArrow=open;endFill=0;html=1;strokeColor=#1E293B;" edge="1" parent="1" source="a_cred" target="a_ovl"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="f16" style="endArrow=open;endFill=0;html=1;strokeColor=#1E293B;" edge="1" parent="1" source="a_ovl" target="end_ok"><mxGeometry relative="1" as="geometry" /></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

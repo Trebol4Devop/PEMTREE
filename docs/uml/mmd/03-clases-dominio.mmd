@@ -1,0 +1,141 @@
+classDiagram
+    class NodoCurso {
+        <<entity>>
+        +number id
+        +string codigo
+        +string nombre
+        +number creditos
+        +boolean obligatorio
+        +number semestre
+        +number[] prerequisitos
+        +number[] posrequisitos
+        +boolean completado
+        +boolean cursando
+        +boolean disponible
+        +boolean enRutaCritica
+    }
+
+    class GraphManager {
+        <<controller>>
+        +NodoCurso[] cursos
+        +Map cursoMap
+        +string currentLayout
+        +boolean showCriticalPath
+        +init() void
+        +updateCursos(cursos, map) void
+        +render(container) void
+    }
+
+    class LayoutCalculator {
+        <<service>>
+        +calculate(cursos, layout) Map
+    }
+
+    class NodeRenderer {
+        <<service>>
+        +renderNode(curso, dims) SVGElement
+    }
+
+    class EdgeRenderer {
+        <<service>>
+        +renderEdges(cursos, pos) void
+    }
+
+    class CriticalPathAnalyzer {
+        <<service>>
+        +calcularRutasCriticas(eq) Array
+        +setRutaActiva(index) void
+    }
+
+    class StorageManager {
+        <<service>>
+        -string _baseKey
+        +string storageKey
+        +guardarProgreso(cursos) void
+        +cargarProgreso(cursos, map) void
+        +actualizarDisponibilidad(cursos, map) void
+    }
+
+    class Catalogo {
+        <<entity>>
+        +string schemaVersion
+        +CicloAcademico[] ciclosAcademicos
+        +Carrera[] carreras
+        +Pensum[] pensums
+        +Map~string,Curso~ cursos
+        +Map~string,Docente~ docentes
+    }
+
+    class CicloAcademico {
+        <<entity>>
+        +string id
+        +string lastRun
+    }
+
+    class Carrera {
+        <<entity>>
+        +string id
+        +string nombre
+        +object colores
+        +string[] pensums
+    }
+
+    class Pensum {
+        <<entity>>
+        +string file
+        +string name
+        +string cohort
+        +string vigencia
+    }
+
+    class Curso {
+        <<entity>>
+        +string codigo
+        +string nombre
+        +string claveNombre
+        +number creditos
+        +boolean enPensum
+        +boolean vistoEnHorarios
+        +Seccion[] secciones
+    }
+
+    class Seccion {
+        <<entity>>
+        +string seccion
+        +string tipoSeccion
+        +string ciclo
+        +string tipoPeriodo
+        +string inicio
+        +string final
+        +string[] dias
+        +string catedraticoId
+        +string auxiliarId
+    }
+
+    class Docente {
+        <<entity>>
+        +string id
+        +string nombre
+        +string rol
+        +boolean activo
+        +string ultimoCicloVisto
+    }
+
+    class PolicyRegistry {
+        <<service>>
+        +resolvePolicy(opts) SchedulePolicy
+    }
+
+    GraphManager "1" --> "1" LayoutCalculator
+    GraphManager "1" --> "1" NodeRenderer
+    GraphManager "1" --> "1" EdgeRenderer
+    GraphManager "1" --> "1" CriticalPathAnalyzer
+    GraphManager "1" --> "0..1" StorageManager
+    GraphManager "1" o-- "*" NodoCurso
+    Catalogo "1" *-- "*" CicloAcademico
+    Catalogo "1" *-- "*" Carrera
+    Catalogo "1" *-- "*" Pensum
+    Catalogo "1" *-- "*" Curso
+    Catalogo "1" *-- "*" Docente
+    Curso "1" *-- "*" Seccion
+    Seccion "*" --> "0..1" Docente : catedraticoId / auxiliarId

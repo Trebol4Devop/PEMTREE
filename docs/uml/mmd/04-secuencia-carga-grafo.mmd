@@ -1,0 +1,24 @@
+sequenceDiagram
+    actor User as : Estudiante
+    participant Vis as vis : Visualizer
+    participant Cur as cur : cursos.js
+    participant Cat as cat : catalogo.js
+    participant Imp as imp : importFromJSON
+    participant Sto as sto : StorageManager
+    participant GM as gm : GraphManager
+
+    User->>+Vis: abrir /visualizador o cambiar pensum
+    Vis->>+Cur: loadPensum(pensumFile)
+    Cur->>+Cat: cargarCatalogoPensums() / cargarCatalogo()
+    Cat-->>-Cur: catalogo
+    Cur->>+Imp: construirCursosDesdeCatalogo(catalogo, pensumFile)
+    Imp-->>-Cur: { cursos, cursoMap }
+    Cur->>Cur: applyPensumColors() + emit "pemtree-pensum-ready"
+    Cur-->>-Vis: cursos[]
+    Vis->>+Sto: cargarProgreso(cursos, cursoMap)
+    Sto->>Sto: actualizarDisponibilidad()
+    Sto-->>-Vis: estado hidratado
+    Vis->>+GM: updateCursos(cursos, cursoMap)
+    GM->>GM: init() + criticalPathAnalyzer + layoutCalculator
+    GM-->>-Vis: SVG renderizado
+    deactivate Vis

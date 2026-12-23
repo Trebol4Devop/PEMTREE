@@ -1,0 +1,78 @@
+<mxfile host="app.diagrams.net" agent="PEMTREE" version="24.0.0">
+  <diagram id="dep-pemtree2" name="Despliegue UML 2.5">
+    <mxGraphModel dx="1300" dy="850" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1280" pageHeight="760" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- Node: Navegador del Usuario -->
+        <mxCell id="n_client" value="«device»&#xa;Navegador del Usuario" style="shape=cube;boundedLbl=1;backgroundOutline=1;size=14;darkOpacity=0.05;darkOpacity2=0.1;verticalAlign=top;align=center;html=1;fillColor=#F8FAFC;strokeColor=#1E293B;strokeWidth=1.5;fontStyle=1;fontSize=12;spacingTop=6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="60" width="330" height="320" as="geometry" />
+        </mxCell>
+        <mxCell id="n_spa" value="«executionEnvironment»&#xa;Motor JS / DOM + SVG" style="shape=cube;boundedLbl=1;backgroundOutline=1;size=10;darkOpacity=0.05;darkOpacity2=0.1;verticalAlign=top;align=center;html=1;fillColor=#FFFFFF;strokeColor=#334155;fontSize=11;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="65" y="120" width="260" height="105" as="geometry" />
+        </mxCell>
+        <mxCell id="a_spa" value="«artifact»&#xa;PEMTREE SPA (React)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#1E293B;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="85" y="165" width="210" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="n_worker" value="«executionEnvironment»&#xa;Web Worker" style="shape=cube;boundedLbl=1;backgroundOutline=1;size=10;darkOpacity=0.05;darkOpacity2=0.1;verticalAlign=top;align=center;html=1;fillColor=#FFFFFF;strokeColor=#334155;fontSize=11;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="65" y="250" width="260" height="105" as="geometry" />
+        </mxCell>
+        <mxCell id="a_worker" value="«artifact»&#xa;solver.worker.js (CSP)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#1E293B;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="85" y="295" width="210" height="45" as="geometry" />
+        </mxCell>
+
+        <!-- Node: Netlify CDN -->
+        <mxCell id="n_netlify" value="«executionEnvironment»&#xa;Netlify CDN" style="shape=cube;boundedLbl=1;backgroundOutline=1;size=14;darkOpacity=0.05;darkOpacity2=0.1;verticalAlign=top;align=center;html=1;fillColor=#F8FAFC;strokeColor=#1E293B;strokeWidth=1.5;fontStyle=1;fontSize=12;spacingTop=6;" vertex="1" parent="1">
+          <mxGeometry x="490" y="60" width="280" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="a_dist" value="«artifact»&#xa;dist/ (Vite Build)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFBEB;strokeColor=#1E293B;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="515" y="120" width="220" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="a_cat" value="«artifact»&#xa;catalogo*.json" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFBEB;strokeColor=#1E293B;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="515" y="180" width="220" height="45" as="geometry" />
+        </mxCell>
+
+        <!-- Node: Supabase -->
+        <mxCell id="n_supa" value="«executionEnvironment»&#xa;Supabase (Postgres + Auth)" style="shape=cube;boundedLbl=1;backgroundOutline=1;size=14;darkOpacity=0.05;darkOpacity2=0.1;verticalAlign=top;align=center;html=1;fillColor=#F8FAFC;strokeColor=#1E293B;strokeWidth=1.5;fontStyle=1;fontSize=12;spacingTop=6;" vertex="1" parent="1">
+          <mxGeometry x="490" y="310" width="280" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="a_pg" value="«artifact»&#xa;PostgreSQL + RLS&#xa;(seccion_reviews, seccion_reputation,&#xa;student_groups, v_public_posts)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#1E293B;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="510" y="370" width="235" height="85" as="geometry" />
+        </mxCell>
+
+        <!-- Node: Zanate -->
+        <mxCell id="n_zanate" value="«executionEnvironment»&#xa;Zanate (zanate.pages.dev)" style="shape=cube;boundedLbl=1;backgroundOutline=1;size=14;darkOpacity=0.05;darkOpacity2=0.1;verticalAlign=top;align=center;html=1;fillColor=#F8FAFC;strokeColor=#1E293B;strokeWidth=1.5;fontStyle=1;fontSize=12;spacingTop=6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="450" width="330" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="a_zauth" value="«artifact»&#xa;Proveedor SSO (/auth/authorize)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#1E293B;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="65" y="510" width="265" height="45" as="geometry" />
+        </mxCell>
+
+        <!-- Node: Entorno Mantenedor -->
+        <mxCell id="n_maint" value="«device»&#xa;Entorno Mantenedor (Node.js CLI)" style="shape=cube;boundedLbl=1;backgroundOutline=1;size=14;darkOpacity=0.05;darkOpacity2=0.1;verticalAlign=top;align=center;html=1;fillColor=#F8FAFC;strokeColor=#1E293B;strokeWidth=1.5;fontStyle=1;fontSize=12;spacingTop=6;" vertex="1" parent="1">
+          <mxGeometry x="910" y="60" width="300" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="a_scrap" value="«artifact»&#xa;scraper-*.mjs" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFBEB;strokeColor=#1E293B;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="935" y="135" width="235" height="55" as="geometry" />
+        </mxCell>
+
+        <!-- Node: Portal FIUSAC -->
+        <mxCell id="n_fiusac" value="«executionEnvironment»&#xa;Portal Web FIUSAC" style="shape=cube;boundedLbl=1;backgroundOutline=1;size=14;darkOpacity=0.05;darkOpacity2=0.1;verticalAlign=top;align=center;html=1;fillColor=#F8FAFC;strokeColor=#1E293B;strokeWidth=1.5;fontStyle=1;fontSize=12;spacingTop=6;" vertex="1" parent="1">
+          <mxGeometry x="910" y="310" width="300" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="a_fiu" value="«artifact»&#xa;Pensums, Horarios y Restricciones" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1E293B;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="935" y="370" width="235" height="45" as="geometry" />
+        </mxCell>
+
+        <!-- Communication Paths (Solid lines without arrows per OMG UML 2.5 §19) -->
+        <mxCell id="p1" value="«HTTPS»" style="endArrow=none;edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#1E293B;strokeWidth=1.5;fontSize=11;" edge="1" parent="1" source="n_client" target="n_netlify"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="p2" value="«HTTPS / REST»" style="endArrow=none;edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#1E293B;strokeWidth=1.5;fontSize=11;" edge="1" parent="1" source="n_client" target="n_supa"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="p3" value="«OAuth 2.0 / PKCE»" style="endArrow=none;edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#1E293B;strokeWidth=1.5;fontSize=11;" edge="1" parent="1" source="n_client" target="n_zanate"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="p4" value="«Supabase Auth»" style="endArrow=none;edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#1E293B;strokeWidth=1.5;fontSize=11;" edge="1" parent="1" source="n_zanate" target="n_supa"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="p5" value="«HTTP»" style="endArrow=none;edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#1E293B;strokeWidth=1.5;fontSize=11;" edge="1" parent="1" source="n_maint" target="n_fiusac"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="p6" value="«Git / Deploy»" style="endArrow=none;edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#1E293B;strokeWidth=1.5;fontSize=11;" edge="1" parent="1" source="n_maint" target="n_netlify"><mxGeometry relative="1" as="geometry" /></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
