@@ -1,0 +1,98 @@
+<mxfile host="app.diagrams.net" agent="PEMTREE" version="24.0.0">
+  <diagram id="comp-pemtree2" name="Componentes UML 2.5">
+    <mxGraphModel dx="1400" dy="950" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1360" pageHeight="860" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- Frame / System Container -->
+        <mxCell id="frame" value="cmp PEMTREE - Arquitectura de Componentes" style="shape=umlFrame;whiteSpace=wrap;html=1;width=320;height=28;align=left;verticalAlign=middle;spacingLeft=10;fontStyle=1;fontSize=13;fillColor=#FFFFFF;strokeColor=#1E293B;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="20" y="20" width="1310" height="800" as="geometry" />
+        </mxCell>
+
+        <!-- Subsistema SPA React -->
+        <mxCell id="sub_spa" value="«subsystem» SPA React (pemtree-react/src)" style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=12;spacingTop=8;fontStyle=1;fontSize=12;fillColor=#F8FAFC;strokeColor=#64748B;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="50" y="70" width="760" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="c_app" value="«component»&#xa;App &amp; Pages&#xa;(Home, Visualizer, Recuento, AuthCallback, Normas)" style="shape=component;align=left;spacingLeft=36;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#1E293B;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="75" y="120" width="240" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="c_views" value="«component»&#xa;Planner, ScheduleBuilder,&#xa;OptimalScheduleModal, CertificadoModal" style="shape=component;align=left;spacingLeft=36;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#1E293B;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="345" y="120" width="230" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="c_onb" value="«component»&#xa;OnboardingProvider&#xa;(Tutorial, HelpModal, Anuncios)" style="shape=component;align=left;spacingLeft=36;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#1E293B;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="600" y="120" width="190" height="75" as="geometry" />
+        </mxCell>
+
+        <!-- Motor SVG Imperativo -->
+        <mxCell id="c_graph" value="«component»&#xa;GraphManager (SVG)&#xa;(LayoutCalculator, Node/EdgeRenderer, CriticalPath)" style="shape=component;align=left;spacingLeft=36;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1E293B;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="50" y="330" width="270" height="80" as="geometry" />
+        </mxCell>
+
+        <!-- Optimizador CSP -->
+        <mxCell id="c_opt" value="«component»&#xa;ScheduleOptimizer (CSP)&#xa;(index.js + solver.worker.js + PolicyRegistry)" style="shape=component;align=left;spacingLeft=36;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1E293B;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="360" y="330" width="260" height="80" as="geometry" />
+        </mxCell>
+
+        <!-- Capa de Datos -->
+        <mxCell id="c_data" value="«component»&#xa;Catalogo &amp; Cursos&#xa;(cursos.js, catalogo.js, importFromJSON, warnings)" style="shape=component;align=left;spacingLeft=36;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1E293B;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="360" y="490" width="270" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="c_storage" value="«component»&#xa;StorageManager &amp; Certificado&#xa;(StorageManager.js, certificado.js, recuento.js)" style="shape=component;align=left;spacingLeft=36;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1E293B;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="50" y="490" width="270" height="80" as="geometry" />
+        </mxCell>
+
+        <!-- Capa de Integraciones -->
+        <mxCell id="c_sso" value="«component»&#xa;CommunityAuth (SSO)&#xa;(communityAuth.js)" style="shape=component;align=left;spacingLeft=36;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1E293B;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="680" y="330" width="220" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="c_comm" value="«component»&#xa;RecuentoCommunity&#xa;(recuentoCommunity.js)" style="shape=component;align=left;spacingLeft=36;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1E293B;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="680" y="445" width="220" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="c_supa" value="«component»&#xa;SupabaseClient&#xa;(supabase.js)" style="shape=component;align=left;spacingLeft=36;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#1E293B;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="680" y="610" width="220" height="70" as="geometry" />
+        </mxCell>
+
+        <!-- Pipeline Offline + Artefactos -->
+        <mxCell id="c_pipe" value="«component»&#xa;Pipeline CLI&#xa;(scraper-pensum, scraper,&#xa;scraper-catalogo, scraper-restricciones)" style="shape=component;align=left;spacingLeft=36;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#1E293B;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="990" y="485" width="290" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="art_json" value="«artifact»&#xa;public/json/catalogo*.json&#xa;(catalogo, meta, pensums)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFBEB;strokeColor=#1E293B;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="990" y="640" width="290" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="art_ls" value="«artifact»&#xa;Browser localStorage / sessionStorage" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFBEB;strokeColor=#1E293B;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="50" y="640" width="270" height="60" as="geometry" />
+        </mxCell>
+
+        <!-- Dependencies (dashed open arrow) -->
+        <mxCell id="d1" value="«use»" style="dashed=1;endArrow=open;endFill=0;edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#334155;fontSize=10;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="c_app" target="c_views"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="d2" value="«use»" style="dashed=1;endArrow=open;endFill=0;edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#334155;fontSize=10;" edge="1" parent="1" source="c_app" target="c_graph"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="d3" value="«use»" style="dashed=1;endArrow=open;endFill=0;edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#334155;fontSize=10;" edge="1" parent="1" source="c_views" target="c_opt"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="d4" value="«use»" style="dashed=1;endArrow=open;endFill=0;edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#334155;fontSize=10;exitX=1;exitY=0.8;entryX=0.5;entryY=0;" edge="1" parent="1" source="c_views" target="c_sso"><mxGeometry relative="1" as="geometry">
+          <Array as="points">
+            <mxPoint x="790" y="180" />
+          </Array>
+        </mxGeometry></mxCell>
+        <mxCell id="d5" value="«use»" style="dashed=1;endArrow=open;endFill=0;edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#334155;fontSize=10;exitX=0.5;exitY=1;entryX=0;entryY=0.5;" edge="1" parent="1" source="c_app" target="c_comm"><mxGeometry relative="1" as="geometry">
+          <Array as="points">
+            <mxPoint x="195" y="295" />
+            <mxPoint x="650" y="295" />
+            <mxPoint x="650" y="482" />
+          </Array>
+        </mxGeometry></mxCell>
+        <mxCell id="d6" value="«use»" style="dashed=1;endArrow=open;endFill=0;edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#334155;fontSize=10;" edge="1" parent="1" source="c_graph" target="c_storage"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="d7" value="«use»" style="dashed=1;endArrow=open;endFill=0;edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#334155;fontSize=10;" edge="1" parent="1" source="c_opt" target="c_data"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="d8" value="«use»" style="dashed=1;endArrow=open;endFill=0;edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#334155;fontSize=10;" edge="1" parent="1" source="c_storage" target="art_ls"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="d9" value="«read»" style="dashed=1;endArrow=open;endFill=0;edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#334155;fontSize=10;exitX=0.5;exitY=1;entryX=0;entryY=0.5;" edge="1" parent="1" source="c_data" target="art_json"><mxGeometry relative="1" as="geometry">
+          <Array as="points">
+            <mxPoint x="495" y="672" />
+          </Array>
+        </mxGeometry></mxCell>
+        <mxCell id="d10" value="«write»" style="dashed=1;endArrow=open;endFill=0;edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#334155;fontSize=10;" edge="1" parent="1" source="c_pipe" target="art_json"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="d11" value="«use»" style="dashed=1;endArrow=open;endFill=0;edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#334155;fontSize=10;" edge="1" parent="1" source="c_data" target="c_supa"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="d12" value="«use»" style="dashed=1;endArrow=open;endFill=0;edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#334155;fontSize=10;" edge="1" parent="1" source="c_comm" target="c_supa"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="d13" value="«use»" style="dashed=1;endArrow=open;endFill=0;edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#334155;fontSize=10;" edge="1" parent="1" source="c_sso" target="c_supa"><mxGeometry relative="1" as="geometry" /></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
